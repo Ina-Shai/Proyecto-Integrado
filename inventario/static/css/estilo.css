@@ -22,7 +22,7 @@ body[data-theme="dark"] {
     --ink: #f1f5f9;           /* Texto claro legible */
     --green: #00c277;         /* Verde un poco más vivo sobre fondo oscuro */
     --green-hover: #00a363;
-    --ochre: #fbbf24;
+    --ochre: #F5B335;
     --white: #FFFFFF;
     --surface: #161b22;       /* Paneles, sidebar e inputs */
     --surface-alt: #1f2630;   /* Cabecera de tabla */
@@ -40,9 +40,9 @@ body[data-theme="dark"] {
 
 body[data-theme="warm"] {
     --ink: #3d3026;
-    --green: #00AC69;
-    --green-hover: #008f55;
-    --ochre: #00AC69;
+    --green: #F5B335;
+    --green-hover: #E2A52B;
+    --ochre: #F5B335;
     --white: #fffaf0;
     --surface: #fffaf1;
     --surface-alt: #f2eadb;
@@ -51,7 +51,7 @@ body[data-theme="warm"] {
     --muted: #776956;
     --line: #e6dcc8;
     --row-line: #eee5d4;
-    --bg: #f7f2e7;
+    --bg: #FDF0D7;
     --sidebar: #30261D;
     --sidebar-muted: #d8c8af;
     --alert-bg: #f7edcf;
@@ -68,12 +68,12 @@ body[data-theme="emerald"] {
     --white: #fffaf0;
     --surface: #fffaf1;
     --surface-alt: #f2eadb;
-    --hover-bg: #008f55;
+    --hover-bg: #e3f3e8;
     --input-border: #d9cbb2;
     --muted: #776956;
     --line: #e6dcc8;
     --row-line: #eee5d4;
-    --bg: #f7f2e7;
+    --bg: #FDF0D7;
     --sidebar: #00AC69;
     --alert-bg: #f7edcf;
     --alert-error-bg: #f8e5dc;
@@ -110,23 +110,29 @@ body[data-theme="warm"] button,
 body[data-theme="warm"] .btn-primary,
 body[data-theme="warm"] .btn-secondary,
 body[data-theme="warm"] .mobile-menu-btn {
-    background: #00AC69;
+    background: #F5B335;
     color: #FFFFFF;
-    border-color: #00AC69;
+    border-color: #F5B335;
 }
 
 body[data-theme="warm"] button:hover,
 body[data-theme="warm"] .btn-primary:hover,
 body[data-theme="warm"] .btn-secondary:hover,
 body[data-theme="warm"] .mobile-menu-btn:hover {
-    background: #008f55;
+    background: #E2A52B;
     color: #FFFFFF;
+    border-color: #E2A52B;
 }
 
 body[data-theme="warm"] #logout-form .btn-secondary {
-    background: #30261D;
-    color: #fffaf0;
+    background: #F5B335;
+    color: #FFFFFF;
     border: 1px solid #F5B335;
+}
+
+body[data-theme="warm"] #logout-form .btn-secondary:hover {
+    background: #E2A52B;
+    border-color: #E2A52B;
 }
 
 body[data-theme="emerald"] aside,
@@ -146,8 +152,14 @@ body[data-theme="emerald"] nav a {
 }
 
 body[data-theme="emerald"] nav a.active {
-    background: #E8E8E8;
+    background: #e3f3e8;
     color: #30261D;
+}
+
+body[data-theme="emerald"] nav a:hover,
+body[data-theme="emerald"] nav a:focus-visible,
+body[data-theme="emerald"] nav a.active:hover {
+    color: #665F58;
 }
 
 body[data-theme="emerald"] button,
@@ -353,6 +365,18 @@ h1 {
     background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--line);
+}
+
+body:not([data-theme]) .btn-secondary:hover {
+    background: #e5e7eb;
+    border-color: #d1d5db;
+    color: var(--ink);
+}
+
+body[data-theme="dark"] .btn-secondary:hover {
+    background: #374151;
+    border-color: #4b5563;
+    color: var(--ink);
 }
 
 form p {
@@ -1213,12 +1237,18 @@ th {
     text-decoration: none;
 }
 
-.gestion-link-button.is-deactivate {
-    color: var(--muted);
+.gestion-link-button.is-deactivate,
+.gestion-link-button.is-activate {
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
 }
 
-.gestion-link-button.is-activate {
-    color: #047857;
+.gestion-link-button.is-deactivate:hover,
+.gestion-link-button.is-activate:hover {
+    background: var(--green-hover);
+    border-color: var(--green-hover);
+    color: #fff;
 }
 
 .gestion-row-actions form {
@@ -1376,4 +1406,14 @@ body[data-theme="dark"] .gestion-updated-badge {
 
 body[data-theme="dark"] .gestion-user-table tr.gestion-user-updated {
     background: #122b21;
+}
+
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+.btn-primary,
+.btn-secondary,
+.gestion-link-button {
+    font-weight: 700;
 }
