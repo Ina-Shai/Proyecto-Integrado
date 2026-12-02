@@ -12,7 +12,7 @@
         <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
     </div>
 
-    <form method="get" class="twocol" style="margin-top:18px;">
+    <form method="get" class="bitacora-filters" style="margin-top:18px;">
         <div>
             <label for="accion">Acción</label>
             <select id="accion" name="accion">
@@ -25,11 +25,29 @@
             </select>
         </div>
         <div>
-            <label for="entidad">Entidad</label>
-            <input id="entidad" type="text" name="entidad" value="{{ entidad }}">
+            <label for="usuario">Usuario afectado</label>
+            <select id="usuario" name="usuario">
+                <option value="">Todos los usuarios</option>
+                {% for usuario in usuarios_filtro %}
+                <option value="{{ usuario.pk }}" {% if usuario_id == usuario.pk|stringformat:"s" %}selected{% endif %}>
+                    {{ usuario.get_full_name|default:usuario.username }} (@{{ usuario.username }})
+                </option>
+                {% endfor %}
+            </select>
         </div>
         <div>
-            <button type="submit" class="btn-primary">Buscar</button>
+            <label for="rol">Rol del usuario</label>
+            <select id="rol" name="rol">
+                <option value="">Todos los roles</option>
+                {% for rol in roles_filtro %}
+                <option value="{{ rol.pk }}" {% if rol_id == rol.pk|stringformat:"s" %}selected{% endif %}>
+                    {{ rol.nombre }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="bitacora-filter-actions">
+            <button type="submit" class="btn-primary">Filtrar</button>
             <a href="{% url 'bitacora' %}" class="btn-secondary">Limpiar</a>
         </div>
     </form>
@@ -37,52 +55,45 @@
 
 <section class="card" style="margin-top:18px;">
     <div class="table-wrap">
-        <table>
+        <table class="bitacora-table">
             <thead>
                 <tr>
                     <th>Fecha</th>
-                    <th>Ejecutor</th>
+                    <th>Responsable</th>
                     <th>Acción</th>
-                    <th>Entidad</th>
-                    <th>Detalle del cambio</th>
+                    <th>Usuario afectado</th>
+                    <th>Elemento afectado</th>
+                    <th>Cambios</th>
                 </tr>
             </thead>
             <tbody>
                 {% for registro in registros %}
                 <tr>
                     <td>{{ registro.fecha|date:"d/m/Y H:i:s" }}</td>
-                    <td>{{ registro.ejecutor|default:"-" }}</td>
+                    <td>{{ registro.responsable_nombre }}</td>
                     <td>{{ registro.accion_legible }}</td>
-                    <td>{{ registro.entidad }} {{ registro.entidad_id }}</td>
+                    <td>{{ registro.usuario_afectado_nombre }}</td>
+                    <td>{{ registro.elemento_afectado }}</td>
                     <td>
-                        {% if registro.valor_anterior or registro.valor_nuevo %}
-                        <details>
-                            <summary>Ver cambios</summary>
-                            {% if registro.valor_anterior %}
-                            <strong>Antes</strong>
-                            <ul>
-                                {% for campo, valor in registro.valor_anterior.items %}
-                                <li><strong>{{ campo|capfirst }}:</strong> {{ valor }}</li>
-                                {% endfor %}
-                            </ul>
-                            {% endif %}
-                            {% if registro.valor_nuevo %}
-                            <strong>Después</strong>
-                            <ul>
-                                {% for campo, valor in registro.valor_nuevo.items %}
-                                <li><strong>{{ campo|capfirst }}:</strong> {{ valor }}</li>
-                                {% endfor %}
-                            </ul>
-                            {% endif %}
+                        <details class="bitacora-change-details">
+                            <summary>Ver resumen</summary>
+                            <div class="bitacora-change-summary">
+                                <p><strong>Acción:</strong> {{ registro.accion_legible }}</p>
+                                <p><strong>Responsable:</strong> {{ registro.responsable_nombre }}</p>
+                                <p><strong>Usuario afectado:</strong> {{ registro.usuario_afectado_nombre }}</p>
+                                <strong>Cambios realizados</strong>
+                                <ul>
+                                    {% for cambio in registro.cambios_resumen %}
+                                    <li>{{ cambio }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
                         </details>
-                        {% else %}
-                        -
-                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5">No existen registros en la bitácora.</td>
+                    <td colspan="6">No existen registros en la bitácora.</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -92,11 +103,11 @@
     {% if page_obj.paginator.num_pages > 1 %}
     <div style="display:flex; justify-content:center; gap:8px; margin-top:18px;">
         {% if page_obj.has_previous %}
-        <a class="btn-secondary" href="?page={{ page_obj.previous_page_number }}&accion={{ accion|urlencode }}&entidad={{ entidad|urlencode }}">Anterior</a>
+        <a class="btn-secondary" href="?page={{ page_obj.previous_page_number }}&accion={{ accion|urlencode }}&usuario={{ usuario_id|urlencode }}&rol={{ rol_id|urlencode }}">Anterior</a>
         {% endif %}
         <span class="btn-secondary">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
         {% if page_obj.has_next %}
-        <a class="btn-secondary" href="?page={{ page_obj.next_page_number }}&accion={{ accion|urlencode }}&entidad={{ entidad|urlencode }}">Siguiente</a>
+        <a class="btn-secondary" href="?page={{ page_obj.next_page_number }}&accion={{ accion|urlencode }}&usuario={{ usuario_id|urlencode }}&rol={{ rol_id|urlencode }}">Siguiente</a>
         {% endif %}
     </div>
     {% endif %}

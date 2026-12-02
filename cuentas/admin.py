@@ -240,13 +240,13 @@ class GrupoOrganizacionalAdmin(admin.ModelAdmin):
     list_display = (
         "codigo",
         "nombre",
-        "grupo_django",
+        "rol",
         "activo",
         "cupo_maximo",
         "minimo_administradores",
     )
     list_filter = ("activo",)
-    search_fields = ("codigo", "nombre", "grupo_django__name")
+    search_fields = ("codigo", "nombre", "rol__codigo", "rol__nombre")
 
 
 @admin.register(Bitacora)

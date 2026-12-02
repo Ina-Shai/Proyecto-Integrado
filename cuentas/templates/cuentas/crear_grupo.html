@@ -1,0 +1,116 @@
+{% extends "inventario/base.html" %}
+
+{% block title %}Crear grupo · Riza tus Rizos{% endblock %}
+
+{% block content %}
+<section class="gestion-page-heading">
+    <div>
+        <p class="gestion-eyebrow">Riza tus Rizos · Gestión interna</p>
+        <h1>Crear grupo</h1>
+        <p class="muted">Organiza usuarios que ya tienen un mismo rol del sistema.</p>
+    </div>
+</section>
+
+<section class="card gestion-group-form-card">
+    <div class="gestion-card-heading">
+        <h2>Datos del grupo</h2>
+        <p class="muted">El grupo organizacional no asigna ni modifica permisos del rol.</p>
+    </div>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert-msg alert-error">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="gestion-fields-grid">
+            {% for field in form %}
+            {% if field.name == "activo" %}
+            <div class="gestion-field gestion-field-full">
+                <label class="gestion-checkbox-row">
+                    {{ field }}
+                    <span>
+                        <strong>{{ field.label }}</strong>
+                        <small class="muted">El grupo estará disponible para gestionar miembros.</small>
+                    </span>
+                </label>
+                {% for error in field.errors %}
+                <span class="gestion-field-error">{{ error }}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="gestion-field {% if field.name == 'descripcion' or field.name == 'usuarios' %}gestion-field-full{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.name == "usuarios" %}
+                <small class="muted">{{ field.help_text }}</small>
+                <small id="usuarios-rol-estado" class="muted" aria-live="polite">
+                    Selecciona un rol para cargar sus usuarios.
+                </small>
+                {% elif field.help_text %}
+                <small class="muted">{{ field.help_text }}</small>
+                {% endif %}
+                {% for error in field.errors %}
+                <span class="gestion-field-error">{{ error }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="gestion-form-actions">
+            <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
+            <button type="submit" class="btn-primary">Guardar grupo</button>
+        </div>
+    </form>
+</section>
+
+<script>
+    (() => {
+        const rol = document.getElementById("id_rol");
+        const usuarios = document.getElementById("id_usuarios");
+        const estado = document.getElementById("usuarios-rol-estado");
+        if (!rol || !usuarios || !estado) {
+            return;
+        }
+
+        const cargarUsuarios = async () => {
+            usuarios.replaceChildren();
+            if (!rol.value) {
+                estado.textContent = "Selecciona un rol para cargar sus usuarios.";
+                return;
+            }
+
+            estado.textContent = "Cargando usuarios...";
+            const url = rol.dataset.usuariosUrl.replace(
+                "/0/",
+                `/${encodeURIComponent(rol.value)}/`
+            );
+            try {
+                const respuesta = await fetch(url, {
+                    headers: {"X-Requested-With": "XMLHttpRequest"},
+                });
+                if (!respuesta.ok) {
+                    throw new Error(`No se pudieron cargar los usuarios (${respuesta.status}).`);
+                }
+                const datos = await respuesta.json();
+                datos.usuarios.forEach((usuario) => {
+                    const opcion = document.createElement("option");
+                    opcion.value = usuario.id;
+                    opcion.textContent = `${usuario.nombre} (@${usuario.username})`;
+                    usuarios.append(opcion);
+                });
+                estado.textContent = datos.usuarios.length
+                    ? "Mantén Ctrl (Windows) o Cmd (Mac) para seleccionar varios usuarios."
+                    : "No hay usuarios activos con este rol.";
+            } catch (error) {
+                estado.textContent = "No se pudieron cargar los usuarios. Vuelve a seleccionar el rol.";
+                console.error(error);
+            }
+        };
+
+        rol.dataset.usuariosUrl = "{% url 'usuarios_por_rol_grupo' 0 %}";
+        rol.addEventListener("change", cargarUsuarios);
+    })();
+</script>
+{% endblock %}

@@ -9,7 +9,10 @@
             <h1>Gestión de grupos</h1>
             <p class="muted">Grupos organizacionales y su vínculo con los roles del sistema.</p>
         </div>
-        <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
+        <div class="gestion-heading-actions">
+            <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
+            <a href="{% url 'crear_grupo' %}" class="btn-primary">+ Crear grupo</a>
+        </div>
     </div>
 </section>
 
@@ -32,7 +35,7 @@
                 <tr>
                     <td>{{ grupo.codigo }}</td>
                     <td>{{ grupo.nombre }}</td>
-                    <td>{{ grupo.grupo_django.rol_sistema.nombre }}</td>
+                    <td>{{ grupo.rol.nombre }}</td>
                     <td>{{ grupo.cantidad_usuarios_activos }}</td>
                     <td>{{ grupo.cupo_maximo|default:"Sin límite" }}</td>
                     <td>{% if grupo.activo %}Activo{% else %}Inactivo{% endif %}</td>

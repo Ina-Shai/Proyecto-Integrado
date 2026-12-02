@@ -10,12 +10,30 @@
         <p class="muted">Administra cuentas y asigna los roles fijos del sistema.</p>
     </div>
     <div class="gestion-heading-actions">
-        <a href="{% url 'bitacora' %}" class="btn-secondary">Ver bitácora</a>
-        <a href="{% url 'grupos' %}" class="btn-secondary">Gestión de grupos</a>
         <a href="{% url 'crear_usuario' %}" class="btn-primary">+ Nuevo usuario</a>
     </div>
 </section>
 
-{% include "cuentas/_resumen_usuarios.html" %}
+<div class="gestion-overview-grid">
+    {% include "cuentas/_resumen_usuarios.html" %}
+    <section class="card gestion-shortcuts-card">
+        <div class="gestion-card-heading">
+            <h2>Accesos directos</h2>
+            <p class="muted">Otras herramientas de administración</p>
+        </div>
+        <div class="gestion-shortcuts">
+            <a class="gestion-shortcut" href="{% url 'bitacora' %}">
+                <span class="gestion-shortcut-title">Ver bitácora</span>
+                <span class="muted">Consulta y filtra las acciones registradas.</span>
+                <span class="gestion-shortcut-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="gestion-shortcut" href="{% url 'grupos' %}">
+                <span class="gestion-shortcut-title">Gestión de grupos</span>
+                <span class="muted">Administra los grupos organizacionales.</span>
+                <span class="gestion-shortcut-arrow" aria-hidden="true">→</span>
+            </a>
+        </div>
+    </section>
+</div>
 {% include "cuentas/_listado_usuarios.html" %}
 {% endblock %}

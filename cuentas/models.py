@@ -140,10 +140,15 @@ class GrupoOrganizacional(models.Model):
     codigo = models.CharField(max_length=20, unique=True)
     nombre = models.CharField(max_length=120)
     descripcion = models.TextField(blank=True)
-    grupo_django = models.OneToOneField(
-        Group,
-        on_delete=models.CASCADE,
-        related_name="grupo_organizacional",
+    rol = models.ForeignKey(
+        RolSistema,
+        on_delete=models.PROTECT,
+        related_name="grupos_organizacionales",
+    )
+    usuarios = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="grupos_organizacionales",
     )
     activo = models.BooleanField(default=True)
     cupo_maximo = models.PositiveIntegerField(
@@ -165,4 +170,4 @@ class GrupoOrganizacional(models.Model):
         return f"{self.codigo} - {self.nombre}"
 
     def cantidad_usuarios_activos(self):
-        return self.grupo_django.user_set.filter(is_active=True).count()
+        return self.usuarios.filter(is_active=True).count()

@@ -229,8 +229,19 @@ nav {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    flex: 0 0 auto;
-    overflow: visible;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    touch-action: pan-y;
+}
+
+nav::-webkit-scrollbar {
+    display: none;
 }
 
 nav a {
@@ -381,6 +392,64 @@ input[type="checkbox"] {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
+}
+
+.bitacora-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(170px, .7fr);
+    align-items: end;
+    gap: 12px;
+}
+
+.bitacora-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.bitacora-table td {
+    vertical-align: top;
+}
+
+.bitacora-change-details {
+    min-width: 125px;
+}
+
+.bitacora-change-details summary {
+    color: var(--green);
+    cursor: pointer;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.bitacora-change-summary {
+    min-width: 240px;
+    max-width: 380px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-alt);
+    overflow-wrap: anywhere;
+}
+
+.bitacora-change-summary p {
+    margin: 0 0 5px;
+    font-size: 12px;
+}
+
+.bitacora-change-summary p strong,
+.bitacora-change-summary > strong {
+    display: inline;
+    margin: 0;
+    font-size: 13px;
+}
+
+.bitacora-change-summary ul {
+    padding-left: 18px;
+    margin: 6px 0 0;
+    font-size: 12px;
 }
 
 /* Tablas y estados */
@@ -547,21 +616,72 @@ th {
 
 .gestion-form-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 18px;
     margin-bottom: 18px;
 }
 
+.gestion-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
 .gestion-edit-grid {
-    grid-template-columns: minmax(0, 1.1fr) minmax(320px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .gestion-user-form-card,
+.gestion-group-form-card,
 .gestion-summary-card,
+.gestion-shortcuts-card,
 .gestion-user-list-card {
     padding: 24px;
     border-radius: 12px;
+}
+
+.gestion-shortcuts {
+    display: grid;
+    gap: 12px;
+}
+
+.gestion-shortcut {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    min-height: 82px;
+    padding: 15px 44px 15px 16px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface-alt);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color .15s ease, transform .15s ease;
+}
+
+.gestion-shortcut:hover {
+    border-color: var(--green);
+    transform: translateY(-1px);
+}
+
+.gestion-shortcut-title {
+    font-weight: 700;
+}
+
+.gestion-shortcut .muted {
+    font-size: 12px;
+}
+
+.gestion-shortcut-arrow {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    color: var(--green);
+    font-size: 22px;
+    transform: translateY(-50%);
 }
 
 .gestion-card-heading {
@@ -582,6 +702,98 @@ th {
     font-size: 13px;
 }
 
+.group-members-card {
+    padding: 24px;
+}
+
+.group-edit-card {
+    max-width: 1000px;
+}
+
+.group-edit-form textarea {
+    min-height: 100px;
+}
+
+.group-members-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+}
+
+.group-members-header h1 {
+    margin: 0 0 4px;
+}
+
+.group-members-header p {
+    margin: 0;
+}
+
+.group-members-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 18px 0;
+}
+
+.group-members-stat {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-alt);
+}
+
+.group-members-stat span {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.group-members-stat strong {
+    display: block;
+    margin-top: 5px;
+    color: var(--green);
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.group-members-notice {
+    margin: 0 0 18px;
+}
+
+.group-members-list-heading {
+    padding-top: 18px;
+    margin-bottom: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.group-members-list-heading h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+}
+
+.group-members-list-heading p {
+    margin: 0;
+    font-size: 12px;
+}
+
+.group-members-table td {
+    vertical-align: middle;
+}
+
+.group-members-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 16px;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
 .gestion-admin-note,
 .gestion-warning-note {
     display: flex;
@@ -597,6 +809,9 @@ th {
 }
 
 .gestion-admin-note strong {
+    display: block;
+    margin: 0;
+    font-size: 14px;
     white-space: nowrap;
 }
 
@@ -775,6 +990,14 @@ th {
     white-space: nowrap;
 }
 
+.gestion-email-state .gestion-verified-badge,
+.gestion-email-state .gestion-pending-badge {
+    display: inline-block;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
 .gestion-verified-badge,
 .gestion-status-badge.is-active,
 .gestion-you-badge {
@@ -806,6 +1029,14 @@ th {
 
 .gestion-password-action:hover {
     border-color: var(--green);
+}
+
+.gestion-password-action strong {
+    display: block;
+    margin: 0 0 4px;
+    color: var(--green);
+    font-size: 15px;
+    line-height: 1.35;
 }
 
 .gestion-form-errors {
@@ -933,6 +1164,10 @@ th {
 }
 
 @media (max-width: 1100px) {
+    .bitacora-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .gestion-list-heading {
         align-items: stretch;
         flex-direction: column;
@@ -945,7 +1180,8 @@ th {
 
 @media (max-width: 900px) {
     .gestion-form-grid,
-    .gestion-edit-grid {
+    .gestion-edit-grid,
+    .gestion-overview-grid {
         grid-template-columns: 1fr;
     }
 
@@ -953,9 +1189,43 @@ th {
         align-items: flex-start;
         flex-direction: column;
     }
+
+    .group-members-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }
 
 @media (max-width: 600px) {
+    .group-members-card {
+        padding: 16px;
+    }
+
+    .group-edit-card {
+        max-width: none;
+    }
+
+    .group-members-summary {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .group-members-actions,
+    .group-members-actions .btn-primary,
+    .group-members-actions .btn-secondary {
+        width: 100%;
+    }
+
+    .bitacora-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .bitacora-filter-actions,
+    .bitacora-filter-actions .btn-primary,
+    .bitacora-filter-actions .btn-secondary {
+        width: 100%;
+    }
+
     .gestion-heading-actions,
     .gestion-heading-actions .btn-primary,
     .gestion-heading-actions .btn-secondary {
@@ -978,7 +1248,9 @@ th {
     }
 
     .gestion-user-form-card,
+    .gestion-group-form-card,
     .gestion-summary-card,
+    .gestion-shortcuts-card,
     .gestion-user-list-card {
         padding: 16px;
     }

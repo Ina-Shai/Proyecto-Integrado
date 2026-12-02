@@ -1,8 +1,32 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+
+from .models import GrupoOrganizacional, RolSistema
 
 import re
+
+
+def usuarios_del_rol(rol, solo_activos=True):
+    User = get_user_model()
+    usuarios = User.objects.all()
+    if rol.codigo == "ADMIN_SYS":
+        usuarios = usuarios.filter(
+            Q(groups=rol.grupo) | Q(is_superuser=True)
+        )
+    else:
+        usuarios = usuarios.filter(groups=rol.grupo)
+    if solo_activos:
+        usuarios = usuarios.filter(is_active=True).filter(
+            Q(cuenta__isnull=True) | Q(cuenta__activa=True)
+        )
+    return usuarios.distinct().order_by(
+        "first_name",
+        "last_name",
+        "username",
+    )
 
 
 class LoginForm(forms.Form):
@@ -214,10 +238,96 @@ class EditarUsuarioForm(forms.Form):
         return correo
 
 
+class CrearGrupoOrganizacionalForm(forms.ModelForm):
+    rol = forms.ModelChoiceField(
+        queryset=RolSistema.objects.filter(activo=True).select_related("grupo"),
+        label="Rol del grupo",
+    )
+    usuarios = forms.ModelMultipleChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        label="Usuarios del rol",
+        help_text="Solo se pueden elegir usuarios activos con el rol seleccionado.",
+        widget=forms.SelectMultiple(attrs={"size": 8}),
+    )
+
+    class Meta:
+        model = GrupoOrganizacional
+        fields = (
+            "nombre",
+            "descripcion",
+            "rol",
+            "cupo_maximo",
+            "minimo_administradores",
+            "activo",
+        )
+        labels = {
+            "nombre": "Nombre del grupo",
+            "descripcion": "Descripción",
+            "cupo_maximo": "Cupo máximo",
+            "minimo_administradores": "Usuarios administrativos mínimos",
+            "activo": "Grupo activo",
+        }
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.order_fields(
+            (
+                "nombre",
+                "descripcion",
+                "rol",
+                "usuarios",
+                "cupo_maximo",
+                "minimo_administradores",
+                "activo",
+            )
+        )
+        rol_id = (
+            self.data.get(self.add_prefix("rol"))
+            if self.is_bound
+            else self.initial.get("rol")
+        )
+        if rol_id:
+            rol = self.fields["rol"].queryset.filter(pk=rol_id).first()
+            if rol is not None:
+                self.fields["usuarios"].queryset = usuarios_del_rol(rol)
+
+    def clean_cupo_maximo(self):
+        cupo = self.cleaned_data["cupo_maximo"]
+        if cupo is not None and cupo < 1:
+            raise ValidationError("El cupo máximo debe ser al menos 1.")
+        return cupo
+
+    def clean(self):
+        cleaned = super().clean()
+        usuarios = cleaned.get("usuarios")
+        cupo = cleaned.get("cupo_maximo")
+        minimo_administradores = cleaned.get("minimo_administradores")
+
+        if usuarios is not None and cupo is not None and usuarios.count() > cupo:
+            self.add_error(
+                "cupo_maximo",
+                "El cupo máximo no puede ser menor que la cantidad de usuarios seleccionados.",
+            )
+
+        if usuarios is not None and minimo_administradores is not None:
+            administradores = usuarios.filter(
+                Q(is_superuser=True) | Q(groups__name="ADMIN_SYS")
+            ).distinct().count()
+            if administradores < minimo_administradores:
+                self.add_error(
+                    "minimo_administradores",
+                    "La cantidad mínima de usuarios administrativos supera "
+                    "los administradores seleccionados.",
+                )
+        return cleaned
+
+
 class EditarGrupoOrganizacionalForm(forms.ModelForm):
     class Meta:
-        from cuentas.models import GrupoOrganizacional
-
         model = GrupoOrganizacional
         fields = (
             "nombre",
@@ -253,5 +363,20 @@ class EditarGrupoOrganizacionalForm(forms.ModelForm):
                 raise ValidationError(
                     "El cupo máximo no puede ser menor que la cantidad "
                     "actual de usuarios activos."
+                )
+        minimo_administradores = cleaned.get("minimo_administradores")
+        if self.instance.pk and minimo_administradores is not None:
+            administradores = self.instance.usuarios.filter(
+                is_active=True,
+            ).filter(
+                Q(is_superuser=True) | Q(groups__name="ADMIN_SYS")
+            ).filter(
+                Q(cuenta__isnull=True) | Q(cuenta__activa=True)
+            ).distinct().count()
+            if administradores < minimo_administradores:
+                self.add_error(
+                    "minimo_administradores",
+                    "El grupo no cuenta con suficientes usuarios administradores "
+                    "para cumplir el mínimo indicado.",
                 )
         return cleaned

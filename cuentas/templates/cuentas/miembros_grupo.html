@@ -3,27 +3,48 @@
 {% block title %}Miembros · {{ grupo.nombre }}{% endblock %}
 
 {% block content %}
-<section class="card">
-    <h1>Miembros del grupo</h1>
-    <p class="muted">{{ grupo.codigo }} · {{ grupo.nombre }}</p>
-    <p>
-        Usuarios activos: <strong>{{ usuarios_activos }}</strong>
-        · Cupo: <strong>{{ grupo.cupo_maximo|default:"Sin límite" }}</strong>
-    </p>
+<section class="card group-members-card">
+    <header class="group-members-header">
+        <div>
+            <p class="gestion-eyebrow">Gestión de grupos · {{ grupo.codigo }}</p>
+            <h1>Miembros del grupo</h1>
+            <p class="muted">{{ grupo.nombre }}</p>
+        </div>
+        <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
+    </header>
+
+    <div class="group-members-summary">
+        <div class="group-members-stat">
+            <span>Rol vinculado</span>
+            <strong>{{ grupo.rol.nombre }}</strong>
+        </div>
+        <div class="group-members-stat">
+            <span>Usuarios activos</span>
+            <strong>{{ usuarios_activos }}</strong>
+        </div>
+        <div class="group-members-stat">
+            <span>Cupo máximo</span>
+            <strong>{{ grupo.cupo_maximo|default:"Sin límite" }}</strong>
+        </div>
+    </div>
+
     {% if rol_administrador_protegido %}
-    <div class="alert-msg" style="margin-top:16px;">
-        La asignación del rol Administrador es fija y no se puede modificar desde grupos.
+    <div class="alert-msg group-members-notice">
+        Solo se muestran usuarios que ya tienen el rol Administrador. Esta gestión
+        organiza miembros y no cambia ni asigna sus roles.
     </div>
     {% endif %}
-</section>
 
-<section class="card" style="margin-top:18px;">
-    {% if not rol_administrador_protegido %}
     <form method="post">
         {% csrf_token %}
-    {% endif %}
+        <div class="group-members-list-heading">
+            <div>
+                <h2>Usuarios del grupo</h2>
+                <p class="muted">Solo puedes seleccionar usuarios con el rol {{ grupo.rol.nombre }}.</p>
+            </div>
+        </div>
         <div class="table-wrap">
-            <table>
+            <table class="group-members-table">
                 <thead>
                     <tr>
                         <th>Usuario</th>
@@ -42,30 +63,25 @@
                         </td>
                         <td>
                             {% if usuario in miembros %}
-                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" checked {% if rol_administrador_protegido %}disabled{% endif %}>
+                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" checked>
                             {% else %}
-                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" {% if rol_administrador_protegido %}disabled{% endif %}>
+                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}">
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4">No hay usuarios registrados.</td>
+                        <td colspan="4">No hay usuarios disponibles con este rol.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px;">
-            <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
-            {% if not rol_administrador_protegido %}
-                <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
-                <button type="submit" class="btn-primary">Guardar miembros</button>
-            {% endif %}
+        <div class="group-members-actions">
+            <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
+            <button type="submit" class="btn-primary">Guardar miembros</button>
         </div>
-    {% if not rol_administrador_protegido %}
     </form>
-    {% endif %}
 </section>
 {% endblock %}

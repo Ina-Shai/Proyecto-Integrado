@@ -8,7 +8,7 @@
 
     <link rel="icon" type="image/png" href="{% static 'css/img/1.png' %}">
 
-    <link rel="stylesheet" href="{% static 'css/estilo.css' %}?v=warm-logout-coffee-20261202">
+    <link rel="stylesheet" href="{% static 'css/estilo.css' %}?v=gestion-usuarios-20261202-11">
 </head>
 <body>
 
@@ -36,9 +36,7 @@
             <a href="{% url 'alertas' %}" class="{% if request.resolver_match.url_name == 'alertas' %}active{% endif %}">⚠ &nbsp; Alertas de Vencimiento</a>
             {% endif %}
             {% if request.user|es_administrador %}
-            <a href="{% url 'gestion_roles' %}" class="{% if request.resolver_match.url_name == 'gestion_roles' %}active{% endif %}">⚙ &nbsp; Gestión de usuarios</a>
-            <a href="{% url 'grupos' %}" class="{% if request.resolver_match.url_name == 'grupos' or request.resolver_match.url_name == 'editar_grupo' %}active{% endif %}">◉ &nbsp; Gestión de grupos</a>
-            <a href="{% url 'bitacora' %}" class="{% if request.resolver_match.url_name == 'bitacora' %}active{% endif %}">▤ &nbsp; Bitácora</a>
+            <a href="{% url 'gestion_roles' %}" class="{% if request.resolver_match.url_name in 'gestion_roles,crear_usuario,editar_usuario,cambiar_estado_usuario,restablecer_password_usuario,matriz_permisos,bitacora,grupos,crear_grupo,usuarios_por_rol_grupo,editar_grupo,miembros_grupo' %}active{% endif %}">⚙ &nbsp; Gestión de usuarios</a>
             {% endif %}
         </nav>
 

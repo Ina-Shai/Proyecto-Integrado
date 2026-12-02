@@ -9,10 +9,6 @@
         <h1>Crear usuario</h1>
         <p class="muted">Administra cuentas y asigna uno de los roles fijos del sistema.</p>
     </div>
-    <div class="gestion-heading-actions">
-        <a href="{% url 'bitacora' %}" class="btn-secondary">Ver bitácora</a>
-        <a href="{% url 'grupos' %}" class="btn-secondary">Gestión de grupos</a>
-    </div>
 </section>
 
 <div class="gestion-form-grid">
@@ -67,10 +63,8 @@
         </form>
     </section>
 
-    {% include "cuentas/_resumen_usuarios.html" %}
 </div>
 
-{% include "cuentas/_listado_usuarios.html" %}
 <script>
     document.querySelectorAll(".gestion-user-form-card form").forEach((form) => {
         form.addEventListener("submit", () => {

@@ -1,11 +1,13 @@
 from django.urls import path
 from .views import (
     cambiar_estado_usuario_view,
+    crear_grupo_view,
     crear_usuario_view,
     editar_usuario_view,
     editar_grupo_view,
     grupos_view,
     miembros_grupo_view,
+    usuarios_por_rol_grupo_view,
     restablecer_password_usuario_view,
     gestion_roles_view,
     login_view,
@@ -57,6 +59,16 @@ urlpatterns = [
         'administracion/grupos/',
         grupos_view,
         name='grupos',
+    ),
+    path(
+        'administracion/grupos/nuevo/',
+        crear_grupo_view,
+        name='crear_grupo',
+    ),
+    path(
+        'administracion/grupos/usuarios-por-rol/<int:pk>/',
+        usuarios_por_rol_grupo_view,
+        name='usuarios_por_rol_grupo',
     ),
     path(
         'administracion/grupos/<int:pk>/editar/',

@@ -116,6 +116,10 @@ class BitacoraTests(TestCase):
         response = self.client.get(reverse("bitacora"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "editar_usuario")
+        self.assertContains(
+            response,
+            f'href="{reverse("gestion_roles")}" class="active"',
+        )
 
         with self.assertRaises(ValidationError):
             registro.delete()
@@ -150,6 +154,79 @@ class BitacoraTests(TestCase):
         self.assertContains(response, "nuevo@example.com")
         self.assertNotContains(response, "Grupo organizacional 2")
 
+    def test_bitacora_filtra_por_usuario_afectado_y_rol_actual_o_historico(self):
+        rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
+        rol_consulta = RolSistema.objects.get(codigo="CONSULTA")
+        self.normal.groups.add(rol_auditor.grupo)
+        otro_usuario = get_user_model().objects.create_user(
+            username="otro_auditoria",
+            email="otro_auditoria@example.com",
+            password="Normal2026!",
+        )
+        otro_usuario.groups.add(rol_consulta.grupo)
+
+        Bitacora.objects.create(
+            ejecutor=self.admin,
+            accion="editar_usuario",
+            entidad="Usuario",
+            entidad_id=str(self.normal.pk),
+            valor_anterior={"rol": "OPERADOR"},
+            valor_nuevo={"rol": "AUDITOR"},
+        )
+        Bitacora.objects.create(
+            ejecutor=self.admin,
+            accion="editar_usuario",
+            entidad="Usuario",
+            entidad_id=str(otro_usuario.pk),
+            valor_anterior={"rol": "AUDITOR"},
+            valor_nuevo={"rol": "CONSULTA"},
+        )
+
+        self.client.force_login(self.admin)
+        response_por_rol = self.client.get(
+            reverse("bitacora"),
+            {"rol": str(rol_auditor.pk)},
+        )
+        self.assertEqual(response_por_rol.status_code, 200)
+        self.assertEqual(len(response_por_rol.context["registros"]), 2)
+
+        response = self.client.get(
+            reverse("bitacora"),
+            {"usuario": str(self.normal.pk), "rol": str(rol_auditor.pk)},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["registros"]), 1)
+        self.assertEqual(
+            response.context["registros"][0].entidad_id,
+            str(self.normal.pk),
+        )
+        self.assertContains(response, "Usuario afectado")
+        self.assertContains(response, "Rol del usuario")
+
+    def test_bitacora_muestra_resumen_legible_de_quien_y_que_cambio(self):
+        Bitacora.objects.create(
+            ejecutor=self.admin,
+            accion="editar_usuario",
+            entidad="Usuario",
+            entidad_id=str(self.normal.pk),
+            valor_anterior={"rol": "OPERADOR", "activo": True},
+            valor_nuevo={"rol": "AUDITOR", "activo": False},
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("bitacora"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ver resumen")
+        self.assertContains(response, "Responsable:")
+        self.assertContains(response, "Usuario afectado:")
+        self.assertContains(
+            response,
+            "Rol: Operador / Analista Funcional → Auditor / Control Interno",
+        )
+        self.assertContains(response, "Estado: Activo → Inactivo")
+
 
 class GrupoOrganizacionalTests(TestCase):
     def setUp(self):
@@ -178,6 +255,23 @@ class GrupoOrganizacionalTests(TestCase):
 
     def test_administrador_edita_grupo(self):
         self.client.force_login(self.admin)
+        response = self.client.get(reverse("grupos"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("crear_grupo"))
+        self.assertContains(
+            response,
+            f'href="{reverse("gestion_roles")}" class="active"',
+        )
+
+        response = self.client.get(
+            reverse("editar_grupo", args=(self.grupo.pk,))
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="card group-members-card group-edit-card"')
+        self.assertContains(response, "group-members-summary")
+        self.assertContains(response, "Datos del grupo")
+        self.assertContains(response, "Usuarios administrativos mínimos")
+
         response = self.client.post(
             reverse("editar_grupo", args=(self.grupo.pk,)),
             {
@@ -197,8 +291,95 @@ class GrupoOrganizacionalTests(TestCase):
         self.assertEqual(self.grupo.nombre, "Supervisión actualizada")
         self.assertEqual(self.grupo.cupo_maximo, 12)
 
+    def test_administrador_crea_grupo_con_miembros_del_rol_sin_asignarles_roles(self):
+        rol_operador = RolSistema.objects.get(codigo="OPERADOR")
+        self.normal.groups.add(rol_operador.grupo)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("crear_grupo"),
+            {
+                "nombre": "Turno de prueba",
+                "descripcion": "Grupo independiente para el turno.",
+                "rol": str(rol_operador.pk),
+                "usuarios": [str(self.normal.pk)],
+                "cupo_maximo": "5",
+                "minimo_administradores": "0",
+                "activo": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("grupos"),
+            fetch_redirect_response=False,
+        )
+        grupo = GrupoOrganizacional.objects.get(nombre="Turno de prueba")
+        self.assertEqual(grupo.rol, rol_operador)
+        self.assertTrue(grupo.usuarios.filter(pk=self.normal.pk).exists())
+        self.assertTrue(self.normal.groups.filter(pk=rol_operador.grupo_id).exists())
+        self.assertTrue(
+            Bitacora.objects.filter(
+                accion="crear_grupo",
+                entidad_id=str(grupo.pk),
+            ).exists()
+        )
+
+    def test_crear_grupo_rechaza_usuarios_que_no_tienen_el_rol_seleccionado(self):
+        rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("crear_grupo"),
+            {
+                "nombre": "Grupo inválido",
+                "descripcion": "No debe aceptar usuarios de otro rol.",
+                "rol": str(rol_auditor.pk),
+                "usuarios": [str(self.normal.pk)],
+                "cupo_maximo": "",
+                "minimo_administradores": "0",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            GrupoOrganizacional.objects.filter(nombre="Grupo inválido").exists()
+        )
+        self.assertTrue(response.context["form"].has_error("usuarios"))
+
+    def test_usuarios_del_formulario_y_endpoint_se_filtran_por_rol(self):
+        rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
+        rol_operador = RolSistema.objects.get(codigo="OPERADOR")
+        self.normal.groups.add(rol_operador.grupo)
+        auditor = get_user_model().objects.create_user(
+            username="auditor_grupos",
+            email="auditor_grupos@example.com",
+            password="Normal2026!",
+        )
+        auditor.groups.add(rol_auditor.grupo)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse("usuarios_por_rol_grupo", args=(rol_auditor.pk,))
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [usuario["id"] for usuario in response.json()["usuarios"]],
+            [auditor.pk],
+        )
+
+        self.client.force_login(self.normal)
+        response = self.client.get(
+            reverse("usuarios_por_rol_grupo", args=(rol_auditor.pk,))
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_administrador_asigna_miembro(self):
         grupo_operaciones = GrupoOrganizacional.objects.get(codigo="GRP-03")
+        rol_operador = RolSistema.objects.get(codigo="OPERADOR")
+        self.normal.groups.add(rol_operador.grupo)
         self.client.force_login(self.admin)
         response = self.client.post(
             reverse("miembros_grupo", args=(grupo_operaciones.pk,)),
@@ -212,12 +393,31 @@ class GrupoOrganizacionalTests(TestCase):
         self.assertTrue(
             self.normal.groups.filter(name="OPERADOR").exists()
         )
+        self.assertTrue(
+            grupo_operaciones.usuarios.filter(pk=self.normal.pk).exists()
+        )
         registros = Bitacora.objects.filter(
             accion="asignar_grupo",
             entidad="Usuario",
             entidad_id=str(self.normal.pk),
         )
         self.assertTrue(registros.exists())
+
+    def test_vista_miembros_agrupa_resumen_y_tabla_en_un_contenedor(self):
+        grupo_operaciones = GrupoOrganizacional.objects.get(codigo="GRP-03")
+        self.normal.groups.add(grupo_operaciones.rol.grupo)
+        grupo_operaciones.usuarios.add(self.normal)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse("miembros_grupo", args=(grupo_operaciones.pk,))
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="card group-members-card"')
+        self.assertContains(response, "group-members-summary")
+        self.assertContains(response, "group-members-table")
+        self.assertContains(response, "Usuarios del grupo")
 
     def test_no_se_puede_asignar_el_rol_administrador_desde_grupos(self):
         grupo_admin = GrupoOrganizacional.objects.get(codigo="GRP-01")
@@ -253,6 +453,9 @@ class GrupoOrganizacionalTests(TestCase):
             activa=True,
             correo_verificado=True,
         )
+        rol_gestor = RolSistema.objects.get(codigo="GESTOR_OP")
+        self.normal.groups.add(rol_gestor.grupo)
+        normal_2.groups.add(rol_gestor.grupo)
 
         self.client.force_login(self.admin)
         response = self.client.post(
@@ -461,6 +664,13 @@ class GestionUsuariosTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("bitacora"))
         self.assertContains(response, reverse("grupos"))
+        self.assertContains(response, "gestion-overview-grid")
+        self.assertContains(response, "gestion-shortcuts")
+        self.assertContains(response, "gestion-user-list-card")
+        self.assertContains(
+            response,
+            f'href="{reverse("gestion_roles")}" class="active"',
+        )
         self.assertContains(response, "gestion-user-name")
         self.assertContains(response, "gestion-link-button")
         resumen_admin = next(
@@ -479,7 +689,9 @@ class GestionUsuariosTests(TestCase):
     def test_administrador_puede_editar_usuario_y_cambiar_rol(self):
         rol_operador = Group.objects.get_or_create(name="OPERADOR")[0]
         rol_auditor = Group.objects.get_or_create(name="AUDITOR")[0]
+        grupo_operaciones = GrupoOrganizacional.objects.get(codigo="GRP-03")
         self.normal.groups.add(rol_operador)
+        grupo_operaciones.usuarios.add(self.normal)
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -507,8 +719,11 @@ class GestionUsuariosTests(TestCase):
         self.assertFalse(self.normal.cuenta.correo_verificado)
         self.assertTrue(self.normal.groups.filter(pk=rol_auditor.pk).exists())
         self.assertFalse(self.normal.groups.filter(pk=rol_operador.pk).exists())
+        self.assertFalse(
+            grupo_operaciones.usuarios.filter(pk=self.normal.pk).exists()
+        )
 
-    def test_crear_y_editar_muestran_resumen_y_listado_compartidos(self):
+    def test_crear_y_editar_muestran_solo_el_formulario(self):
         self.client.force_login(self.admin)
 
         for url in (
@@ -517,9 +732,9 @@ class GestionUsuariosTests(TestCase):
         ):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
-            self.assertContains(response, "Resumen")
-            self.assertContains(response, "Listado de usuarios")
-            self.assertContains(response, "Usuarios por rol fijo")
+            self.assertContains(response, "gestion-user-form-card")
+            self.assertNotContains(response, "gestion-summary-card")
+            self.assertNotContains(response, "gestion-user-list-card")
 
     def test_no_se_puede_asignar_rol_admin_al_crear_usuario(self):
         rol_admin = Group.objects.get(name="ADMIN_SYS")

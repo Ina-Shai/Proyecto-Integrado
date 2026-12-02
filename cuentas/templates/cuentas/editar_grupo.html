@@ -3,36 +3,71 @@
 {% block title %}Editar grupo · Riza tus Rizos{% endblock %}
 
 {% block content %}
-<section class="card">
-    <h1>Editar grupo organizacional</h1>
-    <p class="muted">{{ grupo.codigo }} · {{ grupo.nombre }}</p>
-    <p>Rol vinculado: <strong>{{ grupo.grupo_django.rol_sistema.nombre }}</strong></p>
-    <p>Usuarios activos actuales: <strong>{{ usuarios_activos }}</strong></p>
-</section>
+<section class="card group-members-card group-edit-card">
+    <header class="group-members-header">
+        <div>
+            <p class="gestion-eyebrow">Gestión de grupos · {{ grupo.codigo }}</p>
+            <h1>Editar grupo</h1>
+            <p class="muted">{{ grupo.nombre }}</p>
+        </div>
+        <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
+    </header>
 
-<section class="card" style="margin-top:18px;">
-    <form method="post" novalidate>
+    <div class="group-members-summary">
+        <div class="group-members-stat">
+            <span>Rol vinculado</span>
+            <strong>{{ grupo.rol.nombre }}</strong>
+        </div>
+        <div class="group-members-stat">
+            <span>Usuarios activos</span>
+            <strong>{{ usuarios_activos }}</strong>
+        </div>
+        <div class="group-members-stat">
+            <span>Cupo máximo</span>
+            <strong>{{ grupo.cupo_maximo|default:"Sin límite" }}</strong>
+        </div>
+    </div>
+
+    <div class="group-members-list-heading">
+        <h2>Datos del grupo</h2>
+        <p class="muted">Actualiza la información y las condiciones del grupo.</p>
+    </div>
+
+    <form method="post" class="group-edit-form" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
         <div class="alert-msg alert-error">{{ form.non_field_errors }}</div>
         {% endif %}
 
-        {% for field in form %}
-        <p>
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% if field.errors %}
-                {% for error in field.errors %}
-                <span class="alert-msg alert-error" style="display:block; margin-top:6px;">
-                    {{ error }}
-                </span>
-                {% endfor %}
+        <div class="gestion-fields-grid">
+            {% for field in form %}
+            {% if field.name == "activo" %}
+            <div class="gestion-field gestion-field-full">
+                <label class="gestion-checkbox-row">
+                    {{ field }}
+                    <span>
+                        <strong>{{ field.label }}</strong>
+                        <small class="muted">El grupo está disponible para gestionar miembros.</small>
+                    </span>
+                </label>
+            </div>
+            {% else %}
+            <div class="gestion-field {% if field.name == 'descripcion' %}gestion-field-full{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.name == "minimo_administradores" %}
+                <small class="muted">Cantidad mínima de administradores que debe conservar el grupo.</small>
+                {% endif %}
+            </div>
             {% endif %}
-        </p>
-        {% endfor %}
+            {% for error in field.errors %}
+            <span class="gestion-field-error gestion-field-full">{{ error }}</span>
+            {% endfor %}
+            {% endfor %}
+        </div>
 
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <div class="group-members-actions">
             <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
             <button type="submit" class="btn-primary">Guardar grupo</button>
         </div>
