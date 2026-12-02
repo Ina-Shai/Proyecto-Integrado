@@ -15,7 +15,6 @@
 </section>
 
 <div class="gestion-overview-grid">
-    {% include "cuentas/_resumen_usuarios.html" %}
     <section class="card gestion-shortcuts-card">
         <div class="gestion-card-heading">
             <h2>Accesos directos</h2>
@@ -34,6 +33,7 @@
             </a>
         </div>
     </section>
+    {% include "cuentas/_resumen_usuarios.html" %}
 </div>
 {% include "cuentas/_listado_usuarios.html" %}
 {% endblock %}

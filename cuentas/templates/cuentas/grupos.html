@@ -10,7 +10,6 @@
             <p class="muted">Grupos organizacionales y su vínculo con los roles del sistema.</p>
         </div>
         <div class="gestion-heading-actions">
-            <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
             <a href="{% url 'crear_grupo' %}" class="btn-primary">+ Crear grupo</a>
         </div>
     </div>
@@ -51,6 +50,9 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+    <div class="gestion-groups-footer">
+        <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
     </div>
 </section>
 {% endblock %}

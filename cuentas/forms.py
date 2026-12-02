@@ -62,6 +62,13 @@ NOMBRES_REGEX = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ -]{2,60}$")
 USERNAME_REGEX = re.compile(r"^[A-Za-z0-9_.-]{4,25}$")
 
 
+class RolUsuarioChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        if obj.name == "GESTOR_OP":
+            return "GESTOR OPERATIVO"
+        return obj.name
+
+
 class CrearUsuarioForm(forms.Form):
     nombre = forms.CharField(
         max_length=60,
@@ -83,7 +90,7 @@ class CrearUsuarioForm(forms.Form):
         label="Nombre de usuario",
         widget=forms.TextInput(attrs={"placeholder": "Ej. maria.torres"}),
     )
-    rol = forms.ModelChoiceField(
+    rol = RolUsuarioChoiceField(
         queryset=Group.objects.filter(
             name__in=("GESTOR_OP", "OPERADOR", "AUDITOR", "CONSULTA")
         ).order_by("name"),
@@ -163,7 +170,7 @@ class EditarUsuarioForm(forms.Form):
         max_length=120,
         label="Correo electrónico",
     )
-    rol = forms.ModelChoiceField(
+    rol = RolUsuarioChoiceField(
         queryset=Group.objects.filter(
             name__in=("GESTOR_OP", "OPERADOR", "AUDITOR", "CONSULTA")
         ).order_by("name"),
@@ -246,8 +253,11 @@ class CrearGrupoOrganizacionalForm(forms.ModelForm):
     usuarios = forms.ModelMultipleChoiceField(
         queryset=get_user_model().objects.none(),
         required=False,
-        label="Usuarios del rol",
-        help_text="Solo se pueden elegir usuarios activos con el rol seleccionado.",
+        label="Usuarios que ingresarán al grupo",
+        help_text=(
+            "Elige uno o varios usuarios registrados y activos que ya tengan "
+            "el rol seleccionado."
+        ),
         widget=forms.SelectMultiple(attrs={"size": 8}),
     )
 

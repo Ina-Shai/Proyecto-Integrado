@@ -58,6 +58,28 @@
             {% endfor %}
         </div>
 
+        <section class="group-role-permissions" aria-labelledby="group-role-permissions-title">
+            <div class="group-role-permissions-heading">
+                <div>
+                    <h3 id="group-role-permissions-title">Permisos heredados del rol</h3>
+                    <p class="muted">
+                        El grupo usa los permisos del rol seleccionado. Para modificarlos, abre la matriz del rol.
+                    </p>
+                </div>
+                <a
+                    id="matriz-permisos-rol"
+                    class="btn-secondary"
+                    target="_blank"
+                    rel="noopener"
+                    hidden
+                >Ver matriz de permisos</a>
+            </div>
+            <p id="permisos-rol-estado" class="muted" aria-live="polite">
+                Selecciona un rol para consultar sus permisos.
+            </p>
+            <ul id="permisos-rol-lista" class="group-role-permissions-list"></ul>
+        </section>
+
         <div class="gestion-form-actions">
             <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
             <button type="submit" class="btn-primary">Guardar grupo</button>
@@ -70,18 +92,27 @@
         const rol = document.getElementById("id_rol");
         const usuarios = document.getElementById("id_usuarios");
         const estado = document.getElementById("usuarios-rol-estado");
-        if (!rol || !usuarios || !estado) {
+        const permisosEstado = document.getElementById("permisos-rol-estado");
+        const permisosLista = document.getElementById("permisos-rol-lista");
+        const enlaceMatriz = document.getElementById("matriz-permisos-rol");
+        if (!rol || !usuarios || !estado || !permisosEstado || !permisosLista || !enlaceMatriz) {
             return;
         }
 
-        const cargarUsuarios = async () => {
+        usuarios.disabled = true;
+        const cargarDatosRol = async () => {
             usuarios.replaceChildren();
+            usuarios.disabled = true;
+            permisosLista.replaceChildren();
+            enlaceMatriz.hidden = true;
             if (!rol.value) {
                 estado.textContent = "Selecciona un rol para cargar sus usuarios.";
+                permisosEstado.textContent = "Selecciona un rol para consultar sus permisos.";
                 return;
             }
 
             estado.textContent = "Cargando usuarios...";
+            permisosEstado.textContent = "Cargando permisos del rol...";
             const url = rol.dataset.usuariosUrl.replace(
                 "/0/",
                 `/${encodeURIComponent(rol.value)}/`
@@ -100,17 +131,36 @@
                     opcion.textContent = `${usuario.nombre} (@${usuario.username})`;
                     usuarios.append(opcion);
                 });
+                usuarios.disabled = false;
+                datos.permisos.forEach((permiso) => {
+                    const item = document.createElement("li");
+                    item.textContent = `${permiso.modulo}: ${permiso.nombre}`;
+                    permisosLista.append(item);
+                });
                 estado.textContent = datos.usuarios.length
-                    ? "Mantén Ctrl (Windows) o Cmd (Mac) para seleccionar varios usuarios."
-                    : "No hay usuarios activos con este rol.";
+                    ? "Elige uno o varios usuarios; mantén Ctrl (Windows) o Cmd (Mac) para seleccionar varios."
+                    : "No hay usuarios registrados activos con este rol.";
+                permisosEstado.textContent = datos.permisos.length
+                    ? `${datos.permisos.length} permiso(s) heredados de este rol.`
+                    : "Este rol no tiene permisos de los módulos disponibles.";
+                enlaceMatriz.href = rol.dataset.matrizUrl.replace(
+                    "/0/",
+                    `/${encodeURIComponent(rol.value)}/`
+                );
+                enlaceMatriz.hidden = false;
             } catch (error) {
                 estado.textContent = "No se pudieron cargar los usuarios. Vuelve a seleccionar el rol.";
+                permisosEstado.textContent = "No se pudieron cargar los permisos del rol.";
                 console.error(error);
             }
         };
 
         rol.dataset.usuariosUrl = "{% url 'usuarios_por_rol_grupo' 0 %}";
-        rol.addEventListener("change", cargarUsuarios);
+        rol.dataset.matrizUrl = "{% url 'matriz_permisos' 0 %}";
+        rol.addEventListener("change", cargarDatosRol);
+        if (rol.value) {
+            cargarDatosRol();
+        }
     })();
 </script>
 {% endblock %}

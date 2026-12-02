@@ -296,6 +296,14 @@ class GrupoOrganizacionalTests(TestCase):
         self.normal.groups.add(rol_operador.grupo)
         self.client.force_login(self.admin)
 
+        response = self.client.get(reverse("crear_grupo"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Usuarios que ingresarán al grupo")
+        self.assertContains(response, "usuarios registrados y activos")
+        self.assertContains(response, "Permisos heredados del rol")
+        self.assertContains(response, "matriz-permisos-rol")
+        self.assertNotContains(response, 'href="#"')
+
         response = self.client.post(
             reverse("crear_grupo"),
             {
@@ -351,6 +359,8 @@ class GrupoOrganizacionalTests(TestCase):
     def test_usuarios_del_formulario_y_endpoint_se_filtran_por_rol(self):
         rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
         rol_operador = RolSistema.objects.get(codigo="OPERADOR")
+        permiso_producto = Permission.objects.get(codename="view_producto")
+        rol_auditor.grupo.permissions.add(permiso_producto)
         self.normal.groups.add(rol_operador.grupo)
         auditor = get_user_model().objects.create_user(
             username="auditor_grupos",
@@ -368,6 +378,17 @@ class GrupoOrganizacionalTests(TestCase):
         self.assertEqual(
             [usuario["id"] for usuario in response.json()["usuarios"]],
             [auditor.pk],
+        )
+        self.assertIn(
+            {
+                "modulo": "Productos",
+                "nombre": "Ver productos",
+            },
+            response.json()["permisos"],
+        )
+        self.assertNotIn(
+            permiso_producto.name,
+            [permiso["nombre"] for permiso in response.json()["permisos"]],
         )
 
         self.client.force_login(self.normal)
@@ -539,6 +560,31 @@ class RolSistemaTests(TestCase):
         self.assertTrue(
             rol.grupo.permissions.filter(pk=permiso_visualizacion.pk).exists()
         )
+
+    def test_matriz_muestra_nombres_de_permisos_en_espanol(self):
+        admin = get_user_model().objects.create_superuser(
+            username="admin_matriz_es",
+            email="admin_matriz_es@example.com",
+            password="Admin2026!",
+        )
+        rol = RolSistema.objects.get(codigo="OPERADOR")
+        permiso_producto = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="add_producto",
+        )
+        self.client.force_login(admin)
+
+        response = self.client.get(
+            reverse("matriz_permisos", args=(rol.pk,))
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Inventario")
+        self.assertContains(response, "Productos")
+        self.assertContains(response, "Agregar productos")
+        self.assertContains(response, 'id="permission-module-select"')
+        self.assertContains(response, 'data-permission-module="')
+        self.assertNotContains(response, permiso_producto.name)
 
     def test_permisos_del_rol_administrador_son_solo_lectura(self):
         admin = get_user_model().objects.create_superuser(
@@ -735,6 +781,21 @@ class GestionUsuariosTests(TestCase):
             self.assertContains(response, "gestion-user-form-card")
             self.assertNotContains(response, "gestion-summary-card")
             self.assertNotContains(response, "gestion-user-list-card")
+
+    def test_rol_gestor_op_muestra_nombre_claro_sin_cambiar_valor_guardado(self):
+        rol_gestor = Group.objects.get(name="GESTOR_OP")
+        self.normal.groups.add(Group.objects.get(name="OPERADOR"))
+        self.client.force_login(self.admin)
+
+        for url in (
+            reverse("crear_usuario"),
+            reverse("editar_usuario", args=(self.normal.pk,)),
+        ):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "GESTOR OPERATIVO")
+
+        self.assertEqual(rol_gestor.name, "GESTOR_OP")
 
     def test_no_se_puede_asignar_rol_admin_al_crear_usuario(self):
         rol_admin = Group.objects.get(name="ADMIN_SYS")

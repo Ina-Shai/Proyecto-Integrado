@@ -614,6 +614,42 @@ th {
     flex-wrap: wrap;
 }
 
+.gestion-groups-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
+}
+
+.permission-module-selector {
+    max-width: 520px;
+    margin-bottom: 18px;
+}
+
+.permission-module-selector label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.permission-module-selector select {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+}
+
+.permission-module[hidden] {
+    display: none;
+}
+
+.permission-module h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.permission-module > p {
+    margin: 4px 0 12px;
+}
+
 .gestion-form-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -806,6 +842,51 @@ th {
     background: #ecfdf5;
     color: #047857;
     font-size: 12px;
+}
+
+.group-role-permissions {
+    padding: 14px;
+    margin-top: 18px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-alt);
+}
+
+#matriz-permisos-rol[hidden] {
+    display: none;
+}
+
+.group-role-permissions-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.group-role-permissions-heading h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+
+.group-role-permissions-heading p,
+#permisos-rol-estado {
+    margin: 0;
+    font-size: 12px;
+}
+
+.group-role-permissions-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+    max-height: 220px;
+    padding: 10px 0 0 18px;
+    margin: 0;
+    overflow-y: auto;
+    font-size: 12px;
+}
+
+#permisos-rol-estado:not(:empty) + .group-role-permissions-list:empty {
+    padding-top: 0;
 }
 
 .gestion-admin-note strong {
@@ -1197,6 +1278,14 @@ th {
 }
 
 @media (max-width: 600px) {
+    .group-role-permissions-heading {
+        flex-direction: column;
+    }
+
+    .group-role-permissions-list {
+        grid-template-columns: 1fr;
+    }
+
     .group-members-card {
         padding: 16px;
     }

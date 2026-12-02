@@ -23,44 +23,59 @@
     <form method="post">
         {% csrf_token %}
     {% endif %}
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Aplicación</th>
-                        <th>Módulo</th>
-                        <th>Permiso</th>
-                        <th>Asignado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for clave, permisos_modulo in modulos %}
-                    {% for permiso in permisos_modulo %}
-                    <tr>
-                        <td>{{ clave.0 }}</td>
-                        <td>{{ clave.1 }}</td>
-                        <td>{{ permiso.name }}</td>
-                        <td>
-                            {% if es_rol_administrador %}
-                            <input
-                                type="checkbox"
-                                {% if permiso in permisos_asignados %}checked{% endif %}
-                                disabled
-                            >
-                            {% else %}
-                            <input
-                                type="checkbox"
-                                name="permisos"
-                                value="{{ permiso.pk }}"
-                                {% if permiso in permisos_asignados %}checked{% endif %}
-                            >
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="permission-module-selector">
+            <label for="permission-module-select">Módulo</label>
+            <select id="permission-module-select">
+                {% for clave, permisos_modulo in modulos %}
+                <option value="{{ forloop.counter0 }}">{{ clave.0 }} · {{ clave.1 }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div id="permission-module-list">
+            {% for clave, permisos_modulo in modulos %}
+            <section
+                class="permission-module"
+                data-permission-module="{{ forloop.counter0 }}"
+                aria-label="{{ clave.0 }} · {{ clave.1 }}"
+            >
+                <h2>{{ clave.1 }}</h2>
+                <p class="muted">{{ clave.0 }}</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Permiso</th>
+                                <th>Asignado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for permiso_ui in permisos_modulo %}
+                            <tr>
+                                <td>{{ permiso_ui.nombre }}</td>
+                                <td>
+                                    {% if es_rol_administrador %}
+                                    <input
+                                        type="checkbox"
+                                        {% if permiso_ui.objeto in permisos_asignados %}checked{% endif %}
+                                        disabled
+                                    >
+                                    {% else %}
+                                    <input
+                                        type="checkbox"
+                                        name="permisos"
+                                        value="{{ permiso_ui.objeto.pk }}"
+                                        {% if permiso_ui.objeto in permisos_asignados %}checked{% endif %}
+                                    >
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% endfor %}
         </div>
 
         {% if not es_rol_administrador %}
@@ -77,4 +92,22 @@
     </form>
     {% endif %}
 </section>
+<script>
+    (() => {
+        const selector = document.getElementById("permission-module-select");
+        const modulos = document.querySelectorAll("[data-permission-module]");
+        if (!selector || !modulos.length) {
+            return;
+        }
+
+        const mostrarModulo = () => {
+            modulos.forEach((modulo) => {
+                modulo.hidden = modulo.dataset.permissionModule !== selector.value;
+            });
+        };
+
+        selector.addEventListener("change", mostrarModulo);
+        mostrarModulo();
+    })();
+</script>
 {% endblock %}

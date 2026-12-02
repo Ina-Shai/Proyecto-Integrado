@@ -959,6 +959,56 @@ def restablecer_password_usuario_view(request, pk):
 
 
 PERMISOS_APLICABLES_APPS = ("auth", "cuentas", "inventario")
+NOMBRES_APLICACIONES_PERMISOS = {
+    "auth": "Autenticación y autorización",
+    "cuentas": "Cuentas",
+    "inventario": "Inventario",
+}
+NOMBRES_ACCIONES_PERMISOS = {
+    "add": "Agregar",
+    "change": "Modificar",
+    "delete": "Eliminar",
+    "view": "Ver",
+}
+NOMBRES_MODELOS_PERMISOS = {
+    ("auth", "group"): "grupos",
+    ("auth", "permission"): "permisos",
+    ("auth", "user"): "usuarios",
+}
+
+
+def _nombre_permiso_es(permiso):
+    accion, separador, _ = permiso.codename.partition("_")
+    if not separador or accion not in NOMBRES_ACCIONES_PERMISOS:
+        return permiso.name
+
+    clave_modelo = (
+        permiso.content_type.app_label,
+        permiso.content_type.model,
+    )
+    nombre_modelo = NOMBRES_MODELOS_PERMISOS.get(clave_modelo)
+    modelo = permiso.content_type.model_class()
+    if nombre_modelo is None and modelo is None:
+        return permiso.name
+
+    if nombre_modelo is None:
+        nombre_modelo = str(modelo._meta.verbose_name_plural).lower()
+    return f"{NOMBRES_ACCIONES_PERMISOS[accion]} {nombre_modelo}"
+
+
+def _nombre_modulo_permiso_es(permiso):
+    clave_modelo = (
+        permiso.content_type.app_label,
+        permiso.content_type.model,
+    )
+    nombre_modelo = NOMBRES_MODELOS_PERMISOS.get(clave_modelo)
+    if nombre_modelo is not None:
+        return nombre_modelo.capitalize()
+
+    modelo = permiso.content_type.model_class()
+    if modelo is not None:
+        return str(modelo._meta.verbose_name_plural)
+    return permiso.content_type.model.replace("_", " ").capitalize()
 MODELOS_PERMISOS_ADMIN = (
     ("auth", "user"),
     ("auth", "group"),
@@ -1017,11 +1067,21 @@ def matriz_permisos_view(request, pk):
 
     modulos = {}
     for permiso in permisos:
-        clave = (
+        aplicacion = NOMBRES_APLICACIONES_PERMISOS.get(
             permiso.content_type.app_label,
-            permiso.content_type.model,
+            permiso.content_type.app_label,
         )
-        modulos.setdefault(clave, []).append(permiso)
+        modulo = _nombre_modulo_permiso_es(permiso)
+        clave = (
+            aplicacion,
+            modulo,
+        )
+        modulos.setdefault(clave, []).append(
+            {
+                "objeto": permiso,
+                "nombre": _nombre_permiso_es(permiso),
+            }
+        )
 
     permisos_asignados = set(
         rol.grupo.permissions.filter(
@@ -1389,6 +1449,16 @@ def crear_grupo_view(request):
 def usuarios_por_rol_grupo_view(request, pk):
     rol = get_object_or_404(RolSistema, pk=pk, activo=True)
     usuarios = usuarios_del_rol(rol)
+    permisos = (
+        rol.grupo.permissions
+        .filter(content_type__app_label__in=PERMISOS_APLICABLES_APPS)
+        .select_related("content_type")
+        .order_by(
+            "content_type__app_label",
+            "content_type__model",
+            "codename",
+        )
+    )
     return JsonResponse(
         {
             "usuarios": [
@@ -1400,7 +1470,14 @@ def usuarios_por_rol_grupo_view(request, pk):
                     "username": usuario.username,
                 }
                 for usuario in usuarios
-            ]
+            ],
+            "permisos": [
+                {
+                    "modulo": _nombre_modulo_permiso_es(permiso),
+                    "nombre": _nombre_permiso_es(permiso),
+                }
+                for permiso in permisos
+            ],
         }
     )
 
