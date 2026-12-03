@@ -10,7 +10,7 @@ from django.contrib.auth import (
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group, Permission
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import EmailValidator
 from django.db import connection, transaction
 from django.db.models import Q
@@ -33,6 +33,7 @@ from .forms import (
     EditarGrupoOrganizacionalForm,
     EditarUsuarioForm,
     LoginForm,
+    usuarios_elegibles_grupo,
     usuarios_del_rol,
 )
 from .models import (
@@ -46,6 +47,7 @@ from .auditoria import registrar_bitacora
 from .tokens import email_verification_token_generator
 from .decorators import administrador_required
 from .roles import es_administrador
+from .permissions import permisos_admin_queryset
 
 
 MENSAJE_CREDENCIALES_INVALIDAS = "Usuario o contraseña incorrectos."
@@ -469,6 +471,8 @@ def _contexto_panel_gestion_usuarios(request):
                 "usuario": usuario,
                 "correo": cuenta.correo if cuenta is not None else usuario.email,
                 "rol": rol,
+                "es_administrador": usuario.is_superuser
+                or any(grupo.name == "ADMIN_SYS" for grupo in grupos_usuario),
                 "activo": activo,
                 "correo_verificado": (
                     cuenta.correo_verificado if cuenta is not None else False
@@ -597,6 +601,10 @@ def editar_usuario_view(request, pk):
         get_user_model().objects.select_related("cuenta").prefetch_related("groups"),
         pk=pk,
     )
+    if es_administrador(usuario):
+        raise PermissionDenied(
+            "Las cuentas de Administrador son de solo lectura."
+        )
     rol_actual = next(
         (
             grupo
@@ -821,6 +829,10 @@ def cambiar_estado_usuario_view(request, pk):
         get_user_model().objects.select_related("cuenta").prefetch_related("groups"),
         pk=pk,
     )
+    if es_administrador(usuario):
+        raise PermissionDenied(
+            "No se puede cambiar el estado de una cuenta de Administrador."
+        )
 
     if request.POST.get("confirmacion") != "si":
         messages.error(
@@ -916,6 +928,11 @@ def cambiar_estado_usuario_view(request, pk):
 @require_http_methods(["GET", "POST"])
 def restablecer_password_usuario_view(request, pk):
     usuario = get_object_or_404(get_user_model(), pk=pk)
+    if es_administrador(usuario):
+        raise PermissionDenied(
+            "No se puede restablecer la contraseña de una cuenta de "
+            "Administrador desde esta sección."
+        )
     form = SetPasswordForm(usuario, request.POST or None)
 
     if request.method == "POST":
@@ -1009,24 +1026,10 @@ def _nombre_modulo_permiso_es(permiso):
     if modelo is not None:
         return str(modelo._meta.verbose_name_plural)
     return permiso.content_type.model.replace("_", " ").capitalize()
-MODELOS_PERMISOS_ADMIN = (
-    ("auth", "user"),
-    ("auth", "group"),
-    ("auth", "permission"),
-    ("cuentas", "rolsistema"),
-)
 
 
 def _ids_permisos_admin():
-    ids = set()
-    for app_label, modelo in MODELOS_PERMISOS_ADMIN:
-        ids.update(
-            Permission.objects.filter(
-                content_type__app_label=app_label,
-                content_type__model=modelo,
-            ).values_list("pk", flat=True)
-        )
-    return ids
+    return set(permisos_admin_queryset().values_list("pk", flat=True))
 
 
 def _agregar_dependencias_visualizacion(permisos):
@@ -1041,6 +1044,50 @@ def _agregar_dependencias_visualizacion(permisos):
             if view_permiso:
                 permisos.add(view_permiso)
     return permisos
+
+
+def _permisos_grupo_disponibles():
+    return (
+        Permission.objects
+        .filter(content_type__app_label__in=PERMISOS_APLICABLES_APPS)
+        .exclude(codename__startswith="delete_")
+        .exclude(pk__in=_ids_permisos_admin())
+        .select_related("content_type")
+        .order_by(
+            "content_type__app_label",
+            "content_type__model",
+            "codename",
+        )
+    )
+
+
+def _contexto_matriz_permisos_grupo(form):
+    campo = form["permisos"]
+    seleccionados = {str(valor) for valor in (campo.value() or [])}
+    modulos = {}
+    for permiso in campo.field.queryset:
+        aplicacion = NOMBRES_APLICACIONES_PERMISOS.get(
+            permiso.content_type.app_label,
+            permiso.content_type.app_label,
+        )
+        modulo = _nombre_modulo_permiso_es(permiso)
+        modulos.setdefault((aplicacion, modulo), []).append(
+            {
+                "objeto": permiso,
+                "nombre": _nombre_permiso_es(permiso),
+                "seleccionado": str(permiso.pk) in seleccionados,
+            }
+        )
+
+    return [
+        {
+            "indice": indice,
+            "aplicacion": clave[0],
+            "nombre": clave[1],
+            "permisos": permisos,
+        }
+        for indice, (clave, permisos) in enumerate(modulos.items())
+    ]
 
 
 @administrador_required
@@ -1392,6 +1439,7 @@ def bitacora_view(request):
 def crear_grupo_view(request):
     if request.method == "POST":
         form = CrearGrupoOrganizacionalForm(request.POST)
+        form.fields["permisos"].queryset = _permisos_grupo_disponibles()
         if form.is_valid():
             with transaction.atomic():
                 RolSistema.objects.select_for_update().first()
@@ -1408,7 +1456,13 @@ def crear_grupo_view(request):
                 grupo = form.save(commit=False)
                 grupo.codigo = codigo
                 grupo.save()
+                form.save_m2m()
                 grupo.usuarios.set(form.cleaned_data["usuarios"])
+                grupo.permisos.set(
+                    _agregar_dependencias_visualizacion(
+                        form.cleaned_data["permisos"]
+                    )
+                )
 
             registrar_bitacora(
                 request,
@@ -1418,10 +1472,14 @@ def crear_grupo_view(request):
                 nuevo={
                     "codigo": grupo.codigo,
                     "nombre": grupo.nombre,
-                    "rol": grupo.rol.codigo,
+                    "rol": grupo.rol.codigo if grupo.rol else None,
                     "usuarios": sorted(
                         usuario.username
                         for usuario in form.cleaned_data["usuarios"]
+                    ),
+                    "permisos": sorted(
+                        f"{permiso.content_type.app_label}.{permiso.codename}"
+                        for permiso in form.cleaned_data["permisos"]
                     ),
                     "cupo_maximo": grupo.cupo_maximo,
                     "minimo_administradores": grupo.minimo_administradores,
@@ -1436,11 +1494,15 @@ def crear_grupo_view(request):
         messages.error(request, "Revisa los datos del formulario.")
     else:
         form = CrearGrupoOrganizacionalForm()
+        form.fields["permisos"].queryset = _permisos_grupo_disponibles()
 
     return render(
         request,
         "cuentas/crear_grupo.html",
-        {"form": form},
+        {
+            "form": form,
+            "modulos_permisos": _contexto_matriz_permisos_grupo(form),
+        },
     )
 
 
@@ -1504,17 +1566,43 @@ def editar_grupo_view(request, pk):
         GrupoOrganizacional.objects.select_related("rol"),
         pk=pk,
     )
+    if grupo.es_grupo_administracion:
+        if request.method == "POST":
+            raise PermissionDenied(
+                "El grupo de administración está protegido y es de solo lectura."
+            )
+        messages.info(
+            request,
+            "El grupo de administración está protegido y solo se puede consultar.",
+        )
+        return redirect("miembros_grupo", pk=grupo.pk)
 
     if request.method == "POST":
         form = EditarGrupoOrganizacionalForm(request.POST, instance=grupo)
+        form.fields["permisos"].queryset = _permisos_grupo_disponibles()
         if form.is_valid():
             anterior = {
                 "nombre": grupo.nombre,
+                "usuarios": sorted(
+                    grupo.usuarios.values_list("username", flat=True)
+                ),
+                "permisos": sorted(
+                    f"{app_label}.{codename}"
+                    for app_label, codename in grupo.permisos.values_list(
+                        "content_type__app_label",
+                        "codename",
+                    )
+                ),
                 "activo": grupo.activo,
                 "cupo_maximo": grupo.cupo_maximo,
                 "minimo_administradores": grupo.minimo_administradores,
             }
             form.save()
+            grupo.permisos.set(
+                _agregar_dependencias_visualizacion(
+                    form.cleaned_data["permisos"]
+                )
+            )
             registrar_bitacora(
                 request,
                 "editar_grupo",
@@ -1523,6 +1611,16 @@ def editar_grupo_view(request, pk):
                 anterior=anterior,
                 nuevo={
                     "nombre": grupo.nombre,
+                    "usuarios": sorted(
+                        grupo.usuarios.values_list("username", flat=True)
+                    ),
+                    "permisos": sorted(
+                        f"{app_label}.{codename}"
+                        for app_label, codename in grupo.permisos.values_list(
+                            "content_type__app_label",
+                            "codename",
+                        )
+                    ),
                     "activo": grupo.activo,
                     "cupo_maximo": grupo.cupo_maximo,
                     "minimo_administradores": grupo.minimo_administradores,
@@ -1539,6 +1637,7 @@ def editar_grupo_view(request, pk):
         )
     else:
         form = EditarGrupoOrganizacionalForm(instance=grupo)
+        form.fields["permisos"].queryset = _permisos_grupo_disponibles()
 
     return render(
         request,
@@ -1547,6 +1646,7 @@ def editar_grupo_view(request, pk):
             "form": form,
             "grupo": grupo,
             "usuarios_activos": grupo.cantidad_usuarios_activos(),
+            "modulos_permisos": _contexto_matriz_permisos_grupo(form),
         },
     )
 
@@ -1558,11 +1658,15 @@ def miembros_grupo_view(request, pk):
         GrupoOrganizacional.objects.select_related("rol__grupo"),
         pk=pk,
     )
+    if grupo.es_grupo_administracion and request.method == "POST":
+        raise PermissionDenied(
+            "La membresía del grupo de administración está protegida."
+        )
     Usuario = get_user_model()
-    usuarios_por_rol = usuarios_del_rol(grupo.rol, solo_activos=False)
+    usuarios_elegibles = usuarios_elegibles_grupo(grupo.rol)
     usuarios = (
         Usuario.objects.filter(
-            Q(pk__in=usuarios_por_rol.values("pk"))
+            Q(pk__in=usuarios_elegibles.values("pk"))
             | Q(grupos_organizacionales=grupo)
         )
         .select_related("cuenta")
@@ -1573,13 +1677,18 @@ def miembros_grupo_view(request, pk):
 
     if request.method == "POST":
         seleccionados_ids = set(request.POST.getlist("usuarios"))
-        elegibles = usuarios_del_rol(grupo.rol)
-        candidatos = elegibles.filter(pk__in=seleccionados_ids)
+        actuales = set(grupo.usuarios.all())
+        elegibles = usuarios_elegibles_grupo(grupo.rol)
+        candidatos = Usuario.objects.filter(
+            Q(pk__in=elegibles.values("pk"))
+            | Q(pk__in=grupo.usuarios.values("pk")),
+            pk__in=seleccionados_ids,
+        )
         if {str(usuario.pk) for usuario in candidatos} != seleccionados_ids:
             messages.error(
                 request,
-                "Solo puede asignar usuarios activos que tengan el rol "
-                "vinculado al grupo.",
+                "Seleccione usuarios activos existentes. El grupo Administrador "
+                "solo admite usuarios con ese rol.",
             )
             return redirect("miembros_grupo", pk=grupo.pk)
         seleccionados = set()
@@ -1590,13 +1699,14 @@ def miembros_grupo_view(request, pk):
                 cuenta_activa = usuario.is_active
             if usuario.is_active and cuenta_activa:
                 seleccionados.add(usuario)
+            elif usuario in actuales:
+                seleccionados.add(usuario)
             else:
                 messages.error(
                     request,
                     "No puede asignar una cuenta inactiva a un grupo.",
                 )
                 return redirect("miembros_grupo", pk=grupo.pk)
-        actuales = set(grupo.usuarios.all())
 
         agregar = seleccionados - actuales
         quitar = actuales - seleccionados
@@ -1657,7 +1767,7 @@ def miembros_grupo_view(request, pk):
                     anterior={"grupo": "Sin asignar o grupo previo"},
                     nuevo={
                         "grupo": grupo.codigo,
-                        "rol": grupo.rol.codigo,
+                        "rol": grupo.rol.codigo if grupo.rol else None,
                     },
                 )
 
@@ -1670,7 +1780,7 @@ def miembros_grupo_view(request, pk):
                     usuario.pk,
                     anterior={
                         "grupo": grupo.codigo,
-                        "rol": grupo.rol.codigo,
+                        "rol": grupo.rol.codigo if grupo.rol else None,
                     },
                     nuevo={"grupo": "Desvinculado"},
                 )
@@ -1690,9 +1800,7 @@ def miembros_grupo_view(request, pk):
             "usuarios": usuarios,
             "miembros": miembros,
             "usuarios_activos": grupo.cantidad_usuarios_activos(),
-            "rol_administrador_protegido": (
-                grupo.rol.codigo == "ADMIN_SYS"
-            ),
+            "rol_administrador_protegido": grupo.es_grupo_administracion,
         },
     )
 

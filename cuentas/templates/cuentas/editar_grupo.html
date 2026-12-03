@@ -16,7 +16,7 @@
     <div class="group-members-summary">
         <div class="group-members-stat">
             <span>Rol vinculado</span>
-            <strong>{{ grupo.rol.nombre }}</strong>
+            <strong>{% if grupo.rol %}{{ grupo.rol.nombre }}{% else %}Sin rol vinculado{% endif %}</strong>
         </div>
         <div class="group-members-stat">
             <span>Usuarios activos</span>
@@ -42,7 +42,11 @@
 
         <div class="gestion-fields-grid">
             {% for field in form %}
-            {% if field.name == "activo" %}
+            {% if field.name == "permisos" %}
+            <div class="gestion-field gestion-field-full">
+                {% include "cuentas/_group_permission_matrix.html" %}
+            </div>
+            {% elif field.name == "activo" %}
             <div class="gestion-field gestion-field-full">
                 <label class="gestion-checkbox-row">
                     {{ field }}
@@ -53,11 +57,19 @@
                 </label>
             </div>
             {% else %}
-            <div class="gestion-field {% if field.name == 'descripcion' %}gestion-field-full{% endif %}">
+            <div class="gestion-field {% if field.name == 'descripcion' or field.name == 'usuarios' %}gestion-field-full{% endif %}">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {% if field.name == "usuarios" %}
+                <div class="group-users-layout">
+                    {{ field }}
+                    {% include "cuentas/_group_users_summary.html" %}
+                </div>
+                <small class="muted">{{ field.help_text }}</small>
+                {% else %}
                 {{ field }}
                 {% if field.name == "minimo_administradores" %}
                 <small class="muted">Cantidad mínima de administradores que debe conservar el grupo.</small>
+                {% endif %}
                 {% endif %}
             </div>
             {% endif %}

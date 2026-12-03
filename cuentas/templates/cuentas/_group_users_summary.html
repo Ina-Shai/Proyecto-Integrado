@@ -1,0 +1,36 @@
+<section class="group-role-permissions group-users-summary" aria-labelledby="group-users-summary-title">
+    <div class="group-role-permissions-heading">
+        <h3 id="group-users-summary-title">Resumen de usuarios seleccionados</h3>
+    </div>
+    <p id="group-users-summary-status" class="muted" aria-live="polite">
+        No hay usuarios seleccionados.
+    </p>
+    <ul id="group-users-summary-list" class="group-role-permissions-list"></ul>
+</section>
+
+<script>
+    (() => {
+        const selector = document.getElementById("id_usuarios");
+        const estado = document.getElementById("group-users-summary-status");
+        const lista = document.getElementById("group-users-summary-list");
+        if (!selector || !estado || !lista) {
+            return;
+        }
+
+        const actualizarResumen = () => {
+            const usuarios = Array.from(selector.selectedOptions);
+            lista.replaceChildren();
+            usuarios.forEach((usuario) => {
+                const item = document.createElement("li");
+                item.textContent = usuario.textContent;
+                lista.append(item);
+            });
+            estado.textContent = usuarios.length
+                ? `${usuarios.length} usuario(s) seleccionados.`
+                : "No hay usuarios seleccionados.";
+        };
+
+        selector.addEventListener("change", actualizarResumen);
+        actualizarResumen();
+    })();
+</script>

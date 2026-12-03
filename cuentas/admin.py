@@ -248,6 +248,23 @@ class GrupoOrganizacionalAdmin(admin.ModelAdmin):
     list_filter = ("activo",)
     search_fields = ("codigo", "nombre", "rol__codigo", "rol__nombre")
 
+    def get_readonly_fields(self, request, obj=None):
+        if obj is not None and obj.es_grupo_administracion:
+            return tuple(
+                field.name for field in self.model._meta.fields
+            ) + ("usuarios", "permisos")
+        return super().get_readonly_fields(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.es_grupo_administracion:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.es_grupo_administracion:
+            return False
+        return super().has_delete_permission(request, obj)
+
 
 @admin.register(Bitacora)
 class BitacoraAdmin(admin.ModelAdmin):

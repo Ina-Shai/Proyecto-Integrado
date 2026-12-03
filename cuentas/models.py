@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
@@ -144,9 +144,16 @@ class GrupoOrganizacional(models.Model):
         RolSistema,
         on_delete=models.PROTECT,
         related_name="grupos_organizacionales",
+        blank=True,
+        null=True,
     )
     usuarios = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="grupos_organizacionales",
+    )
+    permisos = models.ManyToManyField(
+        Permission,
         blank=True,
         related_name="grupos_organizacionales",
     )
@@ -171,3 +178,9 @@ class GrupoOrganizacional(models.Model):
 
     def cantidad_usuarios_activos(self):
         return self.usuarios.filter(is_active=True).count()
+
+    @property
+    def es_grupo_administracion(self):
+        return self.codigo == "GRP-01" or (
+            self.rol_id is not None and self.rol.codigo == "ADMIN_SYS"
+        )

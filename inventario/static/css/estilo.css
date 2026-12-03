@@ -5,13 +5,13 @@
     --ochre: #F5B335;         /* Ocre / Amarillo corporativo */
     --white: #FFFFFF;         /* Texto sobre botones/badges de color */
     --surface: #FFFFFF;       /* Fondo de tarjetas, sidebar e inputs */
-    --surface-alt: #f5f6f3;   /* Cabecera de tabla */
-    --hover-bg: #eef3ee;      /* Hover en enlaces del menú */
-    --input-border: #d4dad4;  /* Borde de inputs/selects */
+    --surface-alt: #f5f6f3;   
+    --hover-bg: #eef3ee;      
+    --input-border: #d4dad4;  
     --muted: #6e736f;
     --line: #e2e5e1;
     --row-line: #edf0eb;
-    --bg: #f6f7f4;            /* Fondo general */
+    --bg: #f6f7f4;          
     --alert-bg: #e1f5ec;
     --alert-error-bg: #fdecea;
     --alert-error-border: #f5c2c7;
@@ -685,8 +685,8 @@ th {
 .gestion-overview-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 18px;
+    align-items: start;
+    gap: 14px;
     margin-bottom: 18px;
 }
 
@@ -703,17 +703,22 @@ th {
     border-radius: 12px;
 }
 
+.gestion-summary-card,
+.gestion-shortcuts-card {
+    padding: 20px;
+}
+
 .gestion-shortcuts {
     display: grid;
-    gap: 12px;
+    gap: 10px;
 }
 
 .gestion-shortcut {
     position: relative;
     display: grid;
     gap: 6px;
-    min-height: 82px;
-    padding: 15px 44px 15px 16px;
+    min-height: 72px;
+    padding: 12px 40px 12px 14px;
     border: 1px solid var(--line);
     border-radius: 9px;
     background: var(--surface-alt);
@@ -766,8 +771,9 @@ th {
     padding: 24px;
 }
 
+.gestion-group-form-card,
 .group-edit-card {
-    max-width: 1000px;
+    max-width: 640px;
 }
 
 .group-edit-form textarea {
@@ -909,6 +915,44 @@ th {
     font-size: 12px;
 }
 
+.group-permissions-summary-list {
+    display: grid;
+    gap: 8px;
+    max-height: 260px;
+    padding: 0;
+    margin: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.group-permissions-summary-module {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.group-permissions-summary-module h4 {
+    margin: 0 0 6px;
+    color: var(--ink);
+    font-size: 14px;
+}
+
+.group-permissions-summary-app {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.group-permissions-summary-module ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 18px;
+    padding-left: 18px;
+    margin: 0;
+    font-size: 12px;
+}
+
 #permisos-rol-estado:not(:empty) + .group-role-permissions-list:empty {
     padding-top: 0;
 }
@@ -1007,13 +1051,13 @@ th {
 .gestion-summary-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    margin: 18px 0;
+    gap: 8px;
+    margin: 12px 0;
 }
 
 .gestion-stat {
     min-width: 0;
-    padding: 12px;
+    padding: 10px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface-alt);
@@ -1027,9 +1071,9 @@ th {
 
 .gestion-stat strong {
     display: block;
-    margin-top: 6px;
+    margin-top: 4px;
     color: var(--ink);
-    font-size: 26px;
+    font-size: 23px;
     line-height: 1.2;
 }
 
@@ -1042,11 +1086,14 @@ th {
 }
 
 .gestion-summary-card h3 {
-    margin: 18px 0 8px;
+    margin: 14px 0 6px;
     font-size: 14px;
 }
 
 .gestion-role-counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
     padding: 0;
     margin: 0;
     list-style: none;
@@ -1056,7 +1103,7 @@ th {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 0;
+    padding: 6px 0;
     border-bottom: 1px solid var(--row-line);
     font-size: 12px;
 }
@@ -1067,6 +1114,9 @@ th {
 
 .gestion-role-counts strong {
     color: var(--muted);
+    font-size: 15px;
+    line-height: 1.3;
+    margin: 0;
 }
 
 .gestion-email-state {
@@ -1308,11 +1358,19 @@ th {
 }
 
 @media (max-width: 600px) {
+    .gestion-role-counts {
+        grid-template-columns: 1fr;
+    }
+
     .group-role-permissions-heading {
         flex-direction: column;
     }
 
     .group-role-permissions-list {
+        grid-template-columns: 1fr;
+    }
+
+    .group-permissions-summary-module ul {
         grid-template-columns: 1fr;
     }
 

@@ -29,6 +29,22 @@ def usuarios_del_rol(rol, solo_activos=True):
     )
 
 
+def usuarios_elegibles_grupo(rol=None):
+    User = get_user_model()
+    usuarios = User.objects.filter(is_active=True).filter(
+        Q(cuenta__isnull=True) | Q(cuenta__activa=True)
+    )
+    if rol is not None and rol.codigo == "ADMIN_SYS":
+        usuarios = usuarios.filter(
+            Q(groups=rol.grupo) | Q(is_superuser=True)
+        )
+    return usuarios.distinct().order_by(
+        "first_name",
+        "last_name",
+        "username",
+    )
+
+
 class LoginForm(forms.Form):
     email = forms.CharField(
         max_length=254,
@@ -246,17 +262,13 @@ class EditarUsuarioForm(forms.Form):
 
 
 class CrearGrupoOrganizacionalForm(forms.ModelForm):
-    rol = forms.ModelChoiceField(
-        queryset=RolSistema.objects.filter(activo=True).select_related("grupo"),
-        label="Rol del grupo",
-    )
     usuarios = forms.ModelMultipleChoiceField(
-        queryset=get_user_model().objects.none(),
+        queryset=usuarios_elegibles_grupo(),
         required=False,
         label="Usuarios que ingresarán al grupo",
         help_text=(
-            "Elige uno o varios usuarios registrados y activos que ya tengan "
-            "el rol seleccionado."
+            "Elige usuarios activos existentes. Para seleccionar varios, "
+            "mantén Ctrl (Windows) o Cmd (Mac). Sus roles no cambiarán."
         ),
         widget=forms.SelectMultiple(attrs={"size": 8}),
     )
@@ -266,14 +278,15 @@ class CrearGrupoOrganizacionalForm(forms.ModelForm):
         fields = (
             "nombre",
             "descripcion",
-            "rol",
+            "permisos",
             "cupo_maximo",
             "minimo_administradores",
             "activo",
         )
         labels = {
             "nombre": "Nombre del grupo",
-            "descripcion": "Descripción",
+            "descripcion": "Descripción del grupo",
+            "permisos": "Permisos del grupo",
             "cupo_maximo": "Cupo máximo",
             "minimo_administradores": "Usuarios administrativos mínimos",
             "activo": "Grupo activo",
@@ -288,22 +301,14 @@ class CrearGrupoOrganizacionalForm(forms.ModelForm):
             (
                 "nombre",
                 "descripcion",
-                "rol",
+                "permisos",
                 "usuarios",
                 "cupo_maximo",
                 "minimo_administradores",
                 "activo",
             )
         )
-        rol_id = (
-            self.data.get(self.add_prefix("rol"))
-            if self.is_bound
-            else self.initial.get("rol")
-        )
-        if rol_id:
-            rol = self.fields["rol"].queryset.filter(pk=rol_id).first()
-            if rol is not None:
-                self.fields["usuarios"].queryset = usuarios_del_rol(rol)
+        self.fields["usuarios"].queryset = usuarios_elegibles_grupo()
 
     def clean_cupo_maximo(self):
         cupo = self.cleaned_data["cupo_maximo"]
@@ -337,18 +342,33 @@ class CrearGrupoOrganizacionalForm(forms.ModelForm):
 
 
 class EditarGrupoOrganizacionalForm(forms.ModelForm):
+    usuarios = forms.ModelMultipleChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        label="Usuarios que ingresarán al grupo",
+        help_text=(
+            "Elige usuarios activos existentes. Para seleccionar varios, "
+            "mantén Ctrl (Windows) o Cmd (Mac). Sus roles no cambiarán."
+        ),
+        widget=forms.SelectMultiple(attrs={"size": 8}),
+    )
+
     class Meta:
         model = GrupoOrganizacional
         fields = (
             "nombre",
             "descripcion",
+            "permisos",
+            "usuarios",
             "activo",
             "cupo_maximo",
             "minimo_administradores",
         )
         labels = {
             "nombre": "Nombre del grupo",
-            "descripcion": "Descripción",
+            "descripcion": "Descripción del grupo",
+            "permisos": "Permisos del grupo",
+            "usuarios": "Usuarios que ingresarán al grupo",
             "activo": "Grupo activo",
             "cupo_maximo": "Cupo máximo",
             "minimo_administradores": "Usuarios administrativos mínimos",
@@ -356,6 +376,19 @@ class EditarGrupoOrganizacionalForm(forms.ModelForm):
         widgets = {
             "descripcion": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            elegibles = usuarios_elegibles_grupo(self.instance.rol)
+            existentes = self.instance.usuarios.values("pk")
+            self.fields["usuarios"].queryset = (
+                get_user_model().objects.filter(
+                    Q(pk__in=elegibles.values("pk")) | Q(pk__in=existentes)
+                )
+                .distinct()
+                .order_by("first_name", "last_name", "username")
+            )
 
     def clean_cupo_maximo(self):
         cupo = self.cleaned_data["cupo_maximo"]
@@ -367,16 +400,29 @@ class EditarGrupoOrganizacionalForm(forms.ModelForm):
         cleaned = super().clean()
         activo = cleaned.get("activo")
         cupo = cleaned.get("cupo_maximo")
-        if activo and cupo is not None:
-            usuarios_activos = self.instance.cantidad_usuarios_activos()
+        usuarios = cleaned.get("usuarios")
+        if (
+            self.instance.pk
+            and not activo
+            and usuarios is not None
+            and usuarios.exclude(
+                pk__in=self.instance.usuarios.values("pk")
+            ).exists()
+        ):
+            self.add_error(
+                "usuarios",
+                "No puede agregar usuarios a un grupo inactivo.",
+            )
+        if activo and cupo is not None and usuarios is not None:
+            usuarios_activos = usuarios.filter(is_active=True).count()
             if usuarios_activos > cupo:
                 raise ValidationError(
                     "El cupo máximo no puede ser menor que la cantidad "
-                    "actual de usuarios activos."
+                    "de usuarios seleccionados."
                 )
         minimo_administradores = cleaned.get("minimo_administradores")
-        if self.instance.pk and minimo_administradores is not None:
-            administradores = self.instance.usuarios.filter(
+        if usuarios is not None and minimo_administradores is not None:
+            administradores = usuarios.filter(
                 is_active=True,
             ).filter(
                 Q(is_superuser=True) | Q(groups__name="ADMIN_SYS")

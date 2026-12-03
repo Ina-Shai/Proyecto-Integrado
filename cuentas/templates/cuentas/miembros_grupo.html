@@ -16,7 +16,7 @@
     <div class="group-members-summary">
         <div class="group-members-stat">
             <span>Rol vinculado</span>
-            <strong>{{ grupo.rol.nombre }}</strong>
+            <strong>{% if grupo.rol %}{{ grupo.rol.nombre }}{% else %}Sin rol vinculado{% endif %}</strong>
         </div>
         <div class="group-members-stat">
             <span>Usuarios activos</span>
@@ -30,17 +30,23 @@
 
     {% if rol_administrador_protegido %}
     <div class="alert-msg group-members-notice">
-        Solo se muestran usuarios que ya tienen el rol Administrador. Esta gestión
-        organiza miembros y no cambia ni asigna sus roles.
+        El grupo de administración y sus miembros están protegidos. Esta información
+        se muestra únicamente para consulta.
     </div>
     {% endif %}
 
+    {% if not rol_administrador_protegido %}
     <form method="post">
         {% csrf_token %}
+    {% endif %}
         <div class="group-members-list-heading">
             <div>
                 <h2>Usuarios del grupo</h2>
-                <p class="muted">Solo puedes seleccionar usuarios con el rol {{ grupo.rol.nombre }}.</p>
+                {% if rol_administrador_protegido %}
+                <p class="muted">La membresía del grupo está en modo de solo lectura.</p>
+                {% else %}
+                <p class="muted">Puedes seleccionar usuarios activos existentes; su rol del sistema no cambiará.</p>
+                {% endif %}
             </div>
         </div>
         <div class="table-wrap">
@@ -63,25 +69,27 @@
                         </td>
                         <td>
                             {% if usuario in miembros %}
-                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" checked>
+                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" checked {% if rol_administrador_protegido %}disabled{% endif %}>
                             {% else %}
-                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}">
+                                <input type="checkbox" name="usuarios" value="{{ usuario.pk }}" {% if rol_administrador_protegido %}disabled{% endif %}>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4">No hay usuarios disponibles con este rol.</td>
+                        <td colspan="4">No hay usuarios disponibles para este grupo.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
+        {% if not rol_administrador_protegido %}
         <div class="group-members-actions">
             <a href="{% url 'grupos' %}" class="btn-secondary">Cancelar</a>
             <button type="submit" class="btn-primary">Guardar miembros</button>
         </div>
-    </form>
+    {% endif %}
+    {% if not rol_administrador_protegido %}</form>{% endif %}
 </section>
 {% endblock %}

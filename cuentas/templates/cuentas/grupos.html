@@ -7,7 +7,7 @@
     <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
         <div>
             <h1>Gestión de grupos</h1>
-            <p class="muted">Grupos organizacionales y su vínculo con los roles del sistema.</p>
+            <p class="muted">Grupos organizacionales, permisos y miembros.</p>
         </div>
         <div class="gestion-heading-actions">
             <a href="{% url 'crear_grupo' %}" class="btn-primary">+ Crear grupo</a>
@@ -34,17 +34,24 @@
                 <tr>
                     <td>{{ grupo.codigo }}</td>
                     <td>{{ grupo.nombre }}</td>
-                    <td>{{ grupo.rol.nombre }}</td>
+                    <td>{% if grupo.rol %}{{ grupo.rol.nombre }}{% else %}Sin rol vinculado{% endif %}</td>
                     <td>{{ grupo.cantidad_usuarios_activos }}</td>
                     <td>{{ grupo.cupo_maximo|default:"Sin límite" }}</td>
                     <td>{% if grupo.activo %}Activo{% else %}Inactivo{% endif %}</td>
                     <td>
+                        {% if grupo.es_grupo_administracion %}
+                        <a href="{% url 'miembros_grupo' grupo.pk %}" class="btn-secondary">
+                            Ver
+                        </a>
+                        <span class="muted">Solo lectura</span>
+                        {% else %}
                         <a href="{% url 'miembros_grupo' grupo.pk %}" class="btn-secondary">
                             Miembros
                         </a>
                         <a href="{% url 'editar_grupo' grupo.pk %}" class="btn-secondary">
                             Editar
                         </a>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

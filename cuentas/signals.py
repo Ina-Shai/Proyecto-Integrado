@@ -45,7 +45,12 @@ def asignar_permisos_roles_base(sender, using, **kwargs):
 
     for codigo_rol, permisos_por_app in PERMISOS_ROLES_BASE.items():
         grupo = Group.objects.using(using).filter(name=codigo_rol).first()
-        if grupo is None or grupo.permissions.using(using).exists():
+        if grupo is None:
+            continue
+        if codigo_rol == "ADMIN_SYS":
+            grupo.permissions.set(Permission.objects.using(using).all())
+            continue
+        if grupo.permissions.using(using).exists():
             continue
 
         acciones = ACCIONES_ROLES_BASE.get(

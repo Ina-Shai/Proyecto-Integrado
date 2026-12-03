@@ -270,13 +270,25 @@ class GrupoOrganizacionalTests(TestCase):
         self.assertContains(response, 'class="card group-members-card group-edit-card"')
         self.assertContains(response, "group-members-summary")
         self.assertContains(response, "Datos del grupo")
+        self.assertContains(response, "Permisos del grupo")
+        self.assertContains(response, 'id="group-permission-module-select"')
+        self.assertContains(response, 'id="group-permissions-summary-list"')
+        self.assertContains(response, 'id="id_usuarios"')
+        self.assertContains(response, 'id="group-users-summary-list"')
+        self.assertNotContains(response, "Rol del grupo")
         self.assertContains(response, "Usuarios administrativos mínimos")
 
+        permiso_producto = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="view_producto",
+        )
         response = self.client.post(
             reverse("editar_grupo", args=(self.grupo.pk,)),
             {
                 "nombre": "Supervisión actualizada",
                 "descripcion": "Descripción actualizada",
+                "permisos": [str(permiso_producto.pk)],
+                "usuarios": [str(self.normal.pk)],
                 "activo": "on",
                 "cupo_maximo": "12",
                 "minimo_administradores": "0",
@@ -290,27 +302,115 @@ class GrupoOrganizacionalTests(TestCase):
         self.grupo.refresh_from_db()
         self.assertEqual(self.grupo.nombre, "Supervisión actualizada")
         self.assertEqual(self.grupo.cupo_maximo, 12)
+        self.assertTrue(
+            self.grupo.usuarios.filter(pk=self.normal.pk).exists()
+        )
+        self.assertTrue(
+            self.grupo.permisos.filter(pk=permiso_producto.pk).exists()
+        )
+        self.assertTrue(self.normal.has_perm("inventario.view_producto"))
 
-    def test_administrador_crea_grupo_con_miembros_del_rol_sin_asignarles_roles(self):
+    def test_grupo_administracion_solo_se_visualiza(self):
+        grupo_admin = GrupoOrganizacional.objects.get(codigo="GRP-01")
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("grupos"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'href="{reverse("miembros_grupo", args=(grupo_admin.pk,))}"',
+        )
+        self.assertNotContains(
+            response,
+            f'href="{reverse("editar_grupo", args=(grupo_admin.pk,))}"',
+        )
+
+        response = self.client.get(
+            reverse("editar_grupo", args=(grupo_admin.pk,))
+        )
+        self.assertRedirects(
+            response,
+            reverse("miembros_grupo", args=(grupo_admin.pk,)),
+            fetch_redirect_response=False,
+        )
+
+        response = self.client.get(
+            reverse("miembros_grupo", args=(grupo_admin.pk,))
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Guardar miembros")
+        self.assertContains(response, "solo lectura")
+
+        response = self.client.post(
+            reverse("miembros_grupo", args=(grupo_admin.pk,)),
+            {"usuarios": [str(self.normal.pk)]},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(grupo_admin.usuarios.filter(pk=self.normal.pk).exists())
+
+        response = self.client.post(
+            reverse("editar_grupo", args=(grupo_admin.pk,)),
+            {"nombre": "No se debe cambiar"},
+        )
+        self.assertEqual(response.status_code, 403)
+        grupo_admin.refresh_from_db()
+        self.assertEqual(grupo_admin.nombre, "Administración TI y Seguridad")
+
+        admin_url = reverse(
+            "admin:cuentas_grupoorganizacional_change",
+            args=(grupo_admin.pk,),
+        )
+        response = self.client.get(admin_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'name="_save"')
+        response = self.client.post(
+            admin_url,
+            {"nombre": "No se debe cambiar"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_administrador_crea_grupo_con_usuarios_sin_asignarles_roles(self):
         rol_operador = RolSistema.objects.get(codigo="OPERADOR")
-        self.normal.groups.add(rol_operador.grupo)
         self.client.force_login(self.admin)
 
         response = self.client.get(reverse("crear_grupo"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Usuarios que ingresarán al grupo")
-        self.assertContains(response, "usuarios registrados y activos")
-        self.assertContains(response, "Permisos heredados del rol")
-        self.assertContains(response, "matriz-permisos-rol")
+        self.assertContains(response, "usuarios activos existentes")
+        self.assertContains(response, "Permisos del grupo")
+        self.assertContains(response, 'id="group-permission-module-select"')
+        self.assertContains(response, 'id="group-permissions-summary-list"')
+        self.assertContains(response, 'id="id_usuarios"')
+        self.assertContains(response, 'id="group-users-summary-list"')
+        self.assertNotContains(response, "Rol del grupo")
+        self.assertEqual(
+            {
+                modulo["aplicacion"]
+                for modulo in response.context["modulos_permisos"]
+            },
+            {"Cuentas", "Inventario"},
+        )
+        self.assertFalse(
+            response.context["form"].fields["permisos"].queryset.filter(
+                codename__startswith="delete_"
+            ).exists()
+        )
         self.assertNotContains(response, 'href="#"')
 
+        permiso_producto = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="view_producto",
+        )
+        permisos_rol_antes = set(
+            rol_operador.grupo.permissions.values_list("pk", flat=True)
+        )
         response = self.client.post(
             reverse("crear_grupo"),
             {
                 "nombre": "Turno de prueba",
                 "descripcion": "Grupo independiente para el turno.",
-                "rol": str(rol_operador.pk),
                 "usuarios": [str(self.normal.pk)],
+                "permisos": [str(permiso_producto.pk)],
                 "cupo_maximo": "5",
                 "minimo_administradores": "0",
                 "activo": "on",
@@ -323,9 +423,27 @@ class GrupoOrganizacionalTests(TestCase):
             fetch_redirect_response=False,
         )
         grupo = GrupoOrganizacional.objects.get(nombre="Turno de prueba")
-        self.assertEqual(grupo.rol, rol_operador)
+        self.assertIsNone(grupo.rol)
         self.assertTrue(grupo.usuarios.filter(pk=self.normal.pk).exists())
-        self.assertTrue(self.normal.groups.filter(pk=rol_operador.grupo_id).exists())
+        self.assertFalse(self.normal.groups.filter(pk=rol_operador.grupo_id).exists())
+        self.assertEqual(
+            set(rol_operador.grupo.permissions.values_list("pk", flat=True)),
+            permisos_rol_antes,
+        )
+        self.assertTrue(
+            grupo.permisos.filter(pk=permiso_producto.pk).exists()
+        )
+        self.assertTrue(self.normal.has_perm("inventario.view_producto"))
+        otro_usuario = get_user_model().objects.create_user(
+            username="sin_grupo_permisos",
+            email="sin_grupo_permisos@example.com",
+            password="Normal2026!",
+        )
+        self.assertFalse(otro_usuario.has_perm("inventario.view_producto"))
+        grupo.activo = False
+        grupo.save(update_fields=["activo"])
+        usuario_actualizado = get_user_model().objects.get(pk=self.normal.pk)
+        self.assertFalse(usuario_actualizado.has_perm("inventario.view_producto"))
         self.assertTrue(
             Bitacora.objects.filter(
                 accion="crear_grupo",
@@ -333,16 +451,16 @@ class GrupoOrganizacionalTests(TestCase):
             ).exists()
         )
 
-    def test_crear_grupo_rechaza_usuarios_que_no_tienen_el_rol_seleccionado(self):
-        rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
+    def test_crear_grupo_acepta_usuarios_activos_sin_cambiar_su_rol(self):
+        rol_operador = RolSistema.objects.get(codigo="OPERADOR")
+        self.normal.groups.add(rol_operador.grupo)
         self.client.force_login(self.admin)
 
         response = self.client.post(
             reverse("crear_grupo"),
             {
-                "nombre": "Grupo inválido",
-                "descripcion": "No debe aceptar usuarios de otro rol.",
-                "rol": str(rol_auditor.pk),
+                "nombre": "Grupo multirol",
+                "descripcion": "Admite usuarios sin cambiar su rol.",
                 "usuarios": [str(self.normal.pk)],
                 "cupo_maximo": "",
                 "minimo_administradores": "0",
@@ -350,13 +468,134 @@ class GrupoOrganizacionalTests(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(
-            GrupoOrganizacional.objects.filter(nombre="Grupo inválido").exists()
+        self.assertRedirects(
+            response,
+            reverse("grupos"),
+            fetch_redirect_response=False,
         )
-        self.assertTrue(response.context["form"].has_error("usuarios"))
+        grupo = GrupoOrganizacional.objects.get(nombre="Grupo multirol")
+        self.assertTrue(grupo.usuarios.filter(pk=self.normal.pk).exists())
+        self.assertTrue(self.normal.groups.filter(name="OPERADOR").exists())
+        self.assertFalse(self.normal.groups.filter(name="AUDITOR").exists())
 
-    def test_usuarios_del_formulario_y_endpoint_se_filtran_por_rol(self):
+    def test_crear_grupo_admite_permisos_de_cuentas_y_bitacora(self):
+        permiso_bitacora = Permission.objects.get(
+            content_type__app_label="cuentas",
+            codename="view_bitacora",
+        )
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("crear_grupo"))
+        permisos_disponibles = response.context["form"].fields[
+            "permisos"
+        ].queryset
+        aplicaciones = {
+            modulo["aplicacion"]
+            for modulo in response.context["modulos_permisos"]
+        }
+        self.assertIn("Cuentas", aplicaciones)
+        self.assertFalse(
+            permisos_disponibles.filter(codename="change_cuenta").exists()
+        )
+        self.assertFalse(
+            permisos_disponibles.filter(
+                codename="change_grupoorganizacional"
+            ).exists()
+        )
+        modulo_bitacora = next(
+            modulo["nombre"]
+            for modulo in response.context["modulos_permisos"]
+            if any(
+                permiso["objeto"].content_type.model == "bitacora"
+                for permiso in modulo["permisos"]
+            )
+        )
+        self.assertContains(response, f"Módulo: {modulo_bitacora}")
+
+        response = self.client.post(
+            reverse("crear_grupo"),
+            {
+                "nombre": "Grupo con bitácora",
+                "descripcion": "Incluye permiso de consulta de bitácora.",
+                "permisos": [str(permiso_bitacora.pk)],
+                "usuarios": [str(self.normal.pk)],
+                "cupo_maximo": "",
+                "minimo_administradores": "0",
+                "activo": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("grupos"),
+            fetch_redirect_response=False,
+        )
+        grupo = GrupoOrganizacional.objects.get(nombre="Grupo con bitácora")
+        self.assertTrue(grupo.permisos.filter(pk=permiso_bitacora.pk).exists())
+        self.assertTrue(self.normal.has_perm("cuentas.view_bitacora"))
+
+    def test_crear_grupo_rechaza_permisos_de_eliminar(self):
+        permiso_eliminar = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="delete_producto",
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("crear_grupo"),
+            {
+                "nombre": "Grupo sin permisos eliminar",
+                "descripcion": "Los permisos eliminar no se deben asignar.",
+                "permisos": [str(permiso_eliminar.pk)],
+                "usuarios": [],
+                "cupo_maximo": "",
+                "minimo_administradores": "0",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("permisos"))
+
+    def test_crear_grupo_rechaza_permisos_de_gestion_administrativa(self):
+        permiso_cuenta = Permission.objects.get(
+            content_type__app_label="cuentas",
+            codename="change_cuenta",
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("crear_grupo"),
+            {
+                "nombre": "Grupo no administrativo",
+                "descripcion": "No puede recibir permisos de administración.",
+                "permisos": [str(permiso_cuenta.pk)],
+                "usuarios": [],
+                "cupo_maximo": "",
+                "minimo_administradores": "0",
+                "activo": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("permisos"))
+        self.assertFalse(
+            GrupoOrganizacional.objects.filter(
+                nombre="Grupo no administrativo"
+            ).exists()
+        )
+
+    def test_permisos_eliminar_guardados_no_se_conceden_a_miembros(self):
+        permiso_eliminar = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="delete_producto",
+        )
+        self.grupo.usuarios.add(self.normal)
+        self.grupo.permisos.add(permiso_eliminar)
+        usuario = get_user_model().objects.get(pk=self.normal.pk)
+
+        self.assertFalse(usuario.has_perm("inventario.delete_producto"))
+
+    def test_endpoint_usuarios_por_rol_mantiene_su_filtro(self):
         rol_auditor = RolSistema.objects.get(codigo="AUDITOR")
         rol_operador = RolSistema.objects.get(codigo="OPERADOR")
         permiso_producto = Permission.objects.get(codename="view_producto")
@@ -449,11 +688,7 @@ class GrupoOrganizacionalTests(TestCase):
             {"usuarios": [str(self.normal.pk)]},
         )
 
-        self.assertRedirects(
-            response,
-            reverse("miembros_grupo", args=(grupo_admin.pk,)),
-            fetch_redirect_response=False,
-        )
+        self.assertEqual(response.status_code, 403)
         self.assertFalse(
             self.normal.groups.filter(name="ADMIN_SYS").exists()
         )
@@ -508,6 +743,32 @@ class RolSistemaTests(TestCase):
         self.assertTrue(administrador.protegido)
         self.assertFalse(administrador.personalizable)
 
+    def test_rol_administrador_tiene_todos_los_permisos(self):
+        administrador = get_user_model().objects.create_user(
+            username="admin_permisos_completos",
+            email="admin_permisos_completos@example.com",
+            password="Admin2026!",
+        )
+        administrador.groups.add(
+            RolSistema.objects.get(codigo="ADMIN_SYS").grupo
+        )
+
+        permisos_rol = set(
+            RolSistema.objects.get(codigo="ADMIN_SYS")
+            .grupo.permissions.values_list("pk", flat=True)
+        )
+        self.assertEqual(
+            permisos_rol,
+            set(Permission.objects.values_list("pk", flat=True)),
+        )
+
+        permisos = Permission.objects.select_related("content_type")
+        for permiso in permisos:
+            nombre = (
+                f"{permiso.content_type.app_label}.{permiso.codename}"
+            )
+            self.assertTrue(administrador.has_perm(nombre), nombre)
+
     def test_matriz_permisos_negada_a_usuario_normal(self):
         normal = get_user_model().objects.create_user(
             username="normal_matriz",
@@ -534,14 +795,14 @@ class RolSistemaTests(TestCase):
             password="Admin2026!",
         )
         rol = RolSistema.objects.get(codigo="OPERADOR")
-        permiso_cambio = Permission.objects.filter(
-            content_type__app_label="cuentas",
-            codename="change_cuenta",
-        ).first()
-        permiso_visualizacion = Permission.objects.filter(
-            content_type__app_label="cuentas",
-            codename="view_cuenta",
-        ).first()
+        permiso_cambio = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="change_producto",
+        )
+        permiso_visualizacion = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="view_producto",
+        )
 
         self.client.force_login(admin)
         response = self.client.post(
@@ -629,21 +890,62 @@ class RolSistemaTests(TestCase):
             password="Admin2026!",
         )
         rol = RolSistema.objects.get(codigo="OPERADOR")
-        permiso_admin = Permission.objects.filter(
-            content_type__app_label="auth",
-            content_type__model="user",
-        ).first()
+        permisos_admin = [
+            Permission.objects.get(
+                content_type__app_label=app_label,
+                codename=codename,
+            )
+            for app_label, codename in (
+                ("auth", "change_user"),
+                ("cuentas", "change_cuenta"),
+                ("cuentas", "change_rolsistema"),
+                ("cuentas", "change_grupoorganizacional"),
+            )
+        ]
         self.client.force_login(admin)
 
         response = self.client.post(
             reverse("matriz_permisos", args=(rol.pk,)),
-            {"permisos": [str(permiso_admin.pk)]},
+            {"permisos": [str(permiso.pk) for permiso in permisos_admin]},
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(
-            rol.grupo.permissions.filter(pk=permiso_admin.pk).exists()
+        for permiso in permisos_admin:
+            self.assertFalse(
+                rol.grupo.permissions.filter(pk=permiso.pk).exists()
+            )
+
+    def test_permisos_de_gestion_son_denegados_a_usuarios_no_admin(self):
+        permisos_restringidos = (
+            ("auth", "change_user"),
+            ("cuentas", "change_cuenta"),
+            ("cuentas", "change_rolsistema"),
+            ("cuentas", "change_grupoorganizacional"),
         )
+        permisos = [
+            Permission.objects.get(
+                content_type__app_label=app_label,
+                codename=codename,
+            )
+            for app_label, codename in permisos_restringidos
+        ]
+        usuario = get_user_model().objects.create_user(
+            username="usuario_permisos_restringidos",
+            email="usuario_permisos_restringidos@example.com",
+            password="Normal2026!",
+        )
+        usuario.user_permissions.add(*permisos)
+        usuario.groups.add(Group.objects.get(name="OPERADOR"))
+        grupo = GrupoOrganizacional.objects.get(codigo="GRP-02")
+        grupo.usuarios.add(usuario)
+        grupo.permisos.add(*permisos)
+        usuario = get_user_model().objects.get(pk=usuario.pk)
+
+        for app_label, codename in permisos_restringidos:
+            with self.subTest(permission=f"{app_label}.{codename}"):
+                self.assertFalse(
+                    usuario.has_perm(f"{app_label}.{codename}")
+                )
 
     def test_permisos_base_restringen_operador_y_consulta(self):
         operador = get_user_model().objects.create_user(
@@ -719,6 +1021,11 @@ class GestionUsuariosTests(TestCase):
         )
         self.assertContains(response, "gestion-user-name")
         self.assertContains(response, "gestion-link-button")
+        self.assertContains(response, "Solo lectura")
+        self.assertNotContains(
+            response,
+            f'href="{reverse("editar_usuario", args=(self.admin.pk,))}"',
+        )
         resumen_admin = next(
             rol for rol in response.context["roles_resumen"]
             if rol["nombre"] == "Administrador"
@@ -768,6 +1075,60 @@ class GestionUsuariosTests(TestCase):
         self.assertFalse(
             grupo_operaciones.usuarios.filter(pk=self.normal.pk).exists()
         )
+
+    def test_cuenta_administradora_solo_puede_visualizarse(self):
+        rol_administrador = Group.objects.get(name="ADMIN_SYS")
+        otro_admin = get_user_model().objects.create_user(
+            username="otro_admin_solo_lectura",
+            email="otro_admin_solo_lectura@example.com",
+            password="Admin2026!",
+        )
+        otro_admin.groups.add(rol_administrador)
+        Cuenta.objects.create(
+            usuario=otro_admin,
+            correo=otro_admin.email,
+            activa=True,
+            correo_verificado=True,
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse("editar_usuario", args=(otro_admin.pk,))
+        )
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.post(
+            reverse("editar_usuario", args=(otro_admin.pk,)),
+            {
+                "nombre": "Nombre modificado",
+                "apellidos": "No permitido",
+                "correo": otro_admin.email,
+                "rol": str(rol_administrador.pk),
+                "activo": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.post(
+            reverse("cambiar_estado_usuario", args=(otro_admin.pk,)),
+            {"confirmacion": "si"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+        response = self.client.post(
+            reverse("restablecer_password_usuario", args=(otro_admin.pk,)),
+            {
+                "clave_actual": "Admin2026!",
+                "new_password1": "Nueva2026!",
+                "new_password2": "Nueva2026!",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+
+        otro_admin.refresh_from_db()
+        self.assertEqual(otro_admin.first_name, "")
+        self.assertTrue(otro_admin.is_active)
+        self.assertTrue(otro_admin.check_password("Admin2026!"))
 
     def test_crear_y_editar_muestran_solo_el_formulario(self):
         self.client.force_login(self.admin)
@@ -854,8 +1215,7 @@ class GestionUsuariosTests(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "El rol Administrador es fijo")
+        self.assertEqual(response.status_code, 403)
         administrador.refresh_from_db()
         self.assertTrue(administrador.groups.filter(pk=rol_admin.pk).exists())
         self.assertFalse(administrador.groups.filter(pk=rol_operador.pk).exists())
@@ -877,12 +1237,7 @@ class GestionUsuariosTests(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response,
-            "El rol Administrador es fijo",
-            status_code=200,
-        )
+        self.assertEqual(response.status_code, 403)
         self.assertTrue(self.admin.groups.filter(pk=administrador.pk).exists())
 
     def test_usuario_normal_no_puede_cambiar_el_estado(self):
