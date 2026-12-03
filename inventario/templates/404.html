@@ -1,0 +1,71 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}404 · Página no encontrada{% endblock %}
+
+{% block content %}
+    <style>
+        .not-found-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 55vh;
+            padding: 16px 0;
+        }
+
+        .not-found-card {
+            width: 100%;
+            max-width: 520px;
+            text-align: center;
+            padding: 28px 24px;
+        }
+
+        .not-found-code {
+            display: inline-block;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 4px 12px;
+            border-radius: 999px;
+            border: 1px solid currentColor;
+            margin-bottom: 12px;
+            opacity: 0.85;
+        }
+
+        .not-found-card h1 {
+            margin: 0 0 10px;
+            font-size: 1.75rem;
+        }
+
+        .not-found-card p {
+            margin: 0 0 22px;
+            line-height: 1.55;
+        }
+
+        .not-found-actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .not-found-actions a,
+        .not-found-actions button {
+            text-decoration: none;
+        }
+    </style>
+
+    <div class="not-found-wrapper">
+        <section class="panel not-found-card" aria-labelledby="titulo-404">
+            <span class="not-found-code">ERROR 404</span>
+            <h1 id="titulo-404">Página no encontrada</h1>
+            <p class="muted">
+                La ruta que ingresaste no existe o el recurso ya no está disponible.
+                Revisa la dirección o regresa al panel principal.
+            </p>
+            <div class="not-found-actions">
+                <a href="{% url 'inicio' %}" class="btn-secondary">Ir al inicio</a>
+                <button type="button" class="btn-secondary" onclick="history.back()">Volver atrás</button>
+            </div>
+        </section>
+    </div>
+{% endblock %}
