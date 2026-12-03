@@ -85,19 +85,58 @@ class ProductoListView(PermissionRequiredMixin, ListView):
     paginate_by = 10
 
     def get_queryset(self):
-        queryset = Producto.objects.all().select_related('categoria', 'unidad_medida').order_by('nombre')
+        queryset = (
+            Producto.objects.all()
+            .select_related('categoria', 'unidad_medida')
+            .order_by('nombre')
+        )
+
         query = self.request.GET.get('q', '').strip()
+        categoria_id = self.request.GET.get('categoria', '').strip()
+        estado_stock = self.request.GET.get('estado', '').strip()
+        activo = self.request.GET.get('activo', '').strip()
+
         if query:
             queryset = queryset.filter(
                 Q(nombre__icontains=query)
                 | Q(codigo__icontains=query)
                 | Q(categoria__nombre__icontains=query)
             )
+
+        if categoria_id:
+            queryset = queryset.filter(categoria_id=categoria_id)
+
+        estados_validos = {choice[0] for choice in Producto.Estado.choices}
+        if estado_stock in estados_validos:
+            queryset = queryset.filter(estado=estado_stock)
+
+        if activo == '1':
+            queryset = queryset.filter(esta_activo=True)
+        elif activo == '0':
+            queryset = queryset.filter(esta_activo=False)
+
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['query'] = self.request.GET.get('q', '').strip()
+        query = self.request.GET.get('q', '').strip()
+        categoria_id = self.request.GET.get('categoria', '').strip()
+        estado_stock = self.request.GET.get('estado', '').strip()
+        activo = self.request.GET.get('activo', '').strip()
+
+        parametros = self.request.GET.copy()
+        parametros.pop('page', None)
+
+        context.update({
+            'query': query,
+            'categoria_id': categoria_id,
+            'estado_filtro': estado_stock,
+            'activo_filtro': activo,
+            'categorias': Categoria.objects.order_by('nombre'),
+            'estados_stock': Producto.Estado.choices,
+            'filtros_query': parametros.urlencode(),
+            'tiene_filtros': any([query, categoria_id, estado_stock, activo]),
+        })
         return context
 
 

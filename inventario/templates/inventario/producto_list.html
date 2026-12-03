@@ -15,16 +15,61 @@
     </div>
 
     <div class="panel" style="margin-bottom: 16px;">
-        <form method="GET" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <style>
+            .filtros-productos {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .filtros-productos input[type="text"] {
+                flex: 1 1 200px;
+                min-width: 180px;
+                width: auto;
+            }
+            .filtros-productos select {
+                width: auto !important;
+                min-width: 135px;
+                max-width: 190px;
+                flex: 0 1 auto;
+            }
+        </style>
+
+        <form method="GET" class="filtros-productos">
             <input
                 type="text"
                 name="q"
                 value="{{ query }}"
                 placeholder="Buscar por código, nombre o categoría..."
-                style="flex: 1; min-width: 240px;"
             >
-            <button type="submit" class="btn-primary">Buscar</button>
-            {% if query %}
+
+            <select name="categoria" aria-label="Filtrar por categoría">
+                <option value="">Categoría</option>
+                {% for cat in categorias %}
+                    <option value="{{ cat.pk }}" {% if categoria_id == cat.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ cat.nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select name="estado" aria-label="Filtrar por estado de stock">
+                <option value="">Estado stock</option>
+                {% for valor, etiqueta in estados_stock %}
+                    <option value="{{ valor }}" {% if estado_filtro == valor %}selected{% endif %}>
+                        {{ etiqueta }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select name="activo" aria-label="Filtrar por estado activo">
+                <option value="">Activo</option>
+                <option value="1" {% if activo_filtro == '1' %}selected{% endif %}>Activos</option>
+                <option value="0" {% if activo_filtro == '0' %}selected{% endif %}>Inactivos</option>
+            </select>
+
+            <button type="submit" class="btn-primary">Filtrar</button>
+
+            {% if tiene_filtros %}
                 <a href="{% url 'producto_list' %}" class="btn-secondary">Limpiar</a>
             {% endif %}
         </form>
@@ -82,8 +127,8 @@
                     {% empty %}
                         <tr>
                             <td colspan="8" class="muted">
-                                {% if query %}
-                                    No se encontraron productos para "{{ query }}".
+                                {% if tiene_filtros %}
+                                    No se encontraron productos con los filtros seleccionados.
                                 {% else %}
                                     No hay productos registrados todavía.
                                 {% endif %}
@@ -93,5 +138,25 @@
                 </tbody>
             </table>
         </div>
+
+        {% if is_paginated %}
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
+                <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+                <div style="display: flex; gap: 8px;">
+                    {% if page_obj.has_previous %}
+                        <a
+                            href="?{% if filtros_query %}{{ filtros_query }}&{% endif %}page={{ page_obj.previous_page_number }}"
+                            class="btn-secondary"
+                        >Anterior</a>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <a
+                            href="?{% if filtros_query %}{{ filtros_query }}&{% endif %}page={{ page_obj.next_page_number }}"
+                            class="btn-secondary"
+                        >Siguiente</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
     </div>
 {% endblock %}
