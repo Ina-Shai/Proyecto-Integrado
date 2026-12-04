@@ -49,7 +49,24 @@
         .brand {
             display: flex;
             justify-content: center;
-            margin: 0 auto 9px;
+            align-items: center;
+            margin: -32px -36px 20px; /* o margin: 0 auto 14px; si lo quieres separado del borde */
+            padding: 18px 16px;
+            background: #f4f5f4;
+            border-radius: 12px 12px 0 0;
+            transition: background-color 140ms ease;
+        }
+
+        body[data-theme="dark"] .brand {
+            background: #141a1e;
+        }
+
+        body[data-theme="warm"] .brand {
+            background: #241b12; /* el tono café oscuro del logo cálido */
+        }
+
+        body[data-theme="emerald"] .brand {
+            background: #0c1a15;
         }
 
         .brand img {
@@ -370,30 +387,38 @@
         }
 
         body[data-theme="emerald"] {
-            background: #0f231c;
-            color: #e2f1ec;
+            background: #f5f1e6;
+            color: #1f2d27;
         }
         body[data-theme="emerald"] .login-card {
-            background: #162f26;
-            border-color: #23473b;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            background: #fcfaf4;
+            border-color: #e3dccb;
+            box-shadow: 0 8px 22px rgba(20, 60, 42, 0.06);
         }
-        body[data-theme="emerald"] h1 { color: #f0f9f6; }
-        body[data-theme="emerald"] .intro { color: #8eb3a6; }
-        body[data-theme="emerald"] label { color: #b7d7cc; }
+        body[data-theme="emerald"] h1 { color: #162620; }
+        body[data-theme="emerald"] .intro { color: #5b6d65; }
+        body[data-theme="emerald"] label { color: #2b3d35; }
         body[data-theme="emerald"] .control {
-            background: #0c1a15;
-            border-color: #275244;
-            color: #f0f9f6;
+            background: #ffffff;
+            border-color: #d2cbc0;
+            color: #1f2d27;
         }
-        body[data-theme="emerald"] .control::placeholder { color: #548071; }
-        body[data-theme="emerald"] .password-toggle { color: #8eb3a6; }
-        body[data-theme="emerald"] .secure-note { color: #76a092; }
-        body[data-theme="emerald"] .footer { color: #5b8375; }
+        body[data-theme="emerald"] .control::placeholder { color: #82918a; }
+        body[data-theme="emerald"] .password-toggle { color: #5b6d65; }
+        body[data-theme="emerald"] .recovery-link { color: #009e60; }
+        body[data-theme="emerald"] .submit {
+            background: #009e60;
+            color: #ffffff;
+        }
+        body[data-theme="emerald"] .submit:hover {
+            background: #00b36d;
+        }
+        body[data-theme="emerald"] .secure-note { color: #677870; }
+        body[data-theme="emerald"] .footer { color: #788881; }
         body[data-theme="emerald"] #theme-toggle {
-            background: #162f26;
-            border-color: #23473b;
-            color: #e2f1ec;
+            background: #fcfaf4;
+            border-color: #d2cbc0;
+            color: #1f2d27;
         }
 
     </style>
