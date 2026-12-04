@@ -2,11 +2,17 @@
 <!doctype html>
 <html lang="es">
 <head>
+
+
+
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     {% if acceso_concedido %}<meta http-equiv="refresh" content="2;url={{ destino }}">{% endif %}
-    <title>Inicio de sesión · Riza Tus Rizos</title>
+    <title>Inicio de sesión · Riza tus Rizos</title>
+
+    <link rel="icon" type="image/png" href="{% static 'css/img/1.png' %}">
+
     <style>
         :root {
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -290,9 +296,120 @@
             *, *::before, *::after { transition-duration: 0.01ms !important; }
             .submit-spinner { animation-duration: 1.8s; }
         }
+
+        #theme-toggle {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            padding: 8px 14px;
+            border: 1px solid #cfd4d1;
+            border-radius: 8px;
+            background: #fff;
+            color: #29312d;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 140ms ease;
+        }
+
+        body[data-theme="dark"] {
+            background: #12181b;
+            color: #e1e7ec;
+        }
+        body[data-theme="dark"] .login-card {
+            background: #1e262c;
+            border-color: #2c3842;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        body[data-theme="dark"] h1 { color: #f0f4f8; }
+        body[data-theme="dark"] .intro { color: #9ba8b5; }
+        body[data-theme="dark"] label { color: #c5d0da; }
+        body[data-theme="dark"] .control {
+            background: #161c20;
+            border-color: #34424e;
+            color: #f0f4f8;
+        }
+        body[data-theme="dark"] .control::placeholder { color: #627280; }
+        body[data-theme="dark"] .password-toggle { color: #9ba8b5; }
+        body[data-theme="dark"] .secure-note { color: #8897a4; }
+        body[data-theme="dark"] .footer { color: #697886; }
+        body[data-theme="dark"] #theme-toggle {
+            background: #1e262c;
+            border-color: #34424e;
+            color: #e1e7ec;
+        }
+
+        body[data-theme="warm"] {
+            background: #fdf8f0;
+            color: #3d3228;
+        }
+        body[data-theme="warm"] .login-card {
+            background: #fffcf7;
+            border-color: #ebdcc9;
+            box-shadow: 0 5px 18px rgba(120, 80, 30, 0.05);
+        }
+        body[data-theme="warm"] h1 { color: #2d2218; }
+        body[data-theme="warm"] .intro { color: #7e6f62; }
+        body[data-theme="warm"] label { color: #524436; }
+        body[data-theme="warm"] .control {
+            background: #ffffff;
+            border-color: #decbb5;
+            color: #3d3228;
+        }
+        body[data-theme="warm"] .submit {
+            background: #d97724;
+        }
+        body[data-theme="warm"] .submit:hover {
+            background: #e68532;
+        }
+        body[data-theme="warm"] .recovery-link { color: #c46212; }
+        body[data-theme="warm"] #theme-toggle {
+            background: #fffcf7;
+            border-color: #ebdcc9;
+            color: #3d3228;
+        }
+
+        body[data-theme="emerald"] {
+            background: #0f231c;
+            color: #e2f1ec;
+        }
+        body[data-theme="emerald"] .login-card {
+            background: #162f26;
+            border-color: #23473b;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+        body[data-theme="emerald"] h1 { color: #f0f9f6; }
+        body[data-theme="emerald"] .intro { color: #8eb3a6; }
+        body[data-theme="emerald"] label { color: #b7d7cc; }
+        body[data-theme="emerald"] .control {
+            background: #0c1a15;
+            border-color: #275244;
+            color: #f0f9f6;
+        }
+        body[data-theme="emerald"] .control::placeholder { color: #548071; }
+        body[data-theme="emerald"] .password-toggle { color: #8eb3a6; }
+        body[data-theme="emerald"] .secure-note { color: #76a092; }
+        body[data-theme="emerald"] .footer { color: #5b8375; }
+        body[data-theme="emerald"] #theme-toggle {
+            background: #162f26;
+            border-color: #23473b;
+            color: #e2f1ec;
+        }
+
     </style>
 </head>
 <body>
+
+                <button
+                    id="theme-toggle"
+                    class="btn-secondary"
+                    type="button"
+                    aria-label="Cambiar tema"
+                    data-logo-light="{% static 'css/img/2.png' %}"
+                    data-logo-warm="{% static 'css/img/logo-calido.png' %}?v=warm-fit-v2-20261202"
+                    data-logo-emerald="{% static 'css/img/logo-botanico.png' %}?v=botanico-20261202"
+                >🌙 Modo oscuro</button>
+
     <main class="login-layout">
         <section class="login-card" aria-labelledby="login-title">
             <div class="brand">
@@ -381,10 +498,58 @@
             </p>
         </section>
 
-        <footer class="footer">© Riza Tus Rizos</footer>
+        <footer class="footer">© Riza tus Rizos</footer>
     </main>
 
     <script>
+
+        const themeKey = "riza-theme";
+            const themeToggle = document.getElementById("theme-toggle");
+
+            const themes = ["light", "dark", "warm", "emerald"];
+            const themeLabels = {
+                light: "🌙 Modo oscuro",
+                dark: "🔥 Modo cálido",
+                warm: "🍃 Modo Botánico",
+                emerald: "☀️ Modo claro"
+            };
+
+            const applyTheme = (theme) => {
+                const safeTheme = themes.includes(theme) ? theme : "light";
+                const brandLogo = document.querySelector(".brand img");
+                if (safeTheme === "light") {
+                    document.body.removeAttribute("data-theme");
+                } else {
+                    document.body.setAttribute("data-theme", safeTheme);
+                }
+                if (themeToggle) {
+                    themeToggle.textContent = themeLabels[safeTheme];
+                    themeToggle.setAttribute("aria-pressed", String(safeTheme !== "light"));
+                }
+                if (brandLogo && themeToggle) {
+                    const themeLogos = {
+                        warm: themeToggle.dataset.logoWarm,
+                        emerald: themeToggle.dataset.logoEmerald
+                    };
+                    brandLogo.src = themeLogos[safeTheme] || themeToggle.dataset.logoLight;
+                }
+            };
+
+            const savedTheme = localStorage.getItem(themeKey) || "light";
+            applyTheme(savedTheme);
+
+            if (themeToggle) {
+                themeToggle.addEventListener("click", () => {
+                    const currentTheme = themes.includes(document.body.getAttribute("data-theme"))
+                        ? document.body.getAttribute("data-theme")
+                        : "light";
+                    const nextTheme = themes[(themes.indexOf(currentTheme) + 1) % themes.length];
+                    localStorage.setItem(themeKey, nextTheme);
+                    applyTheme(nextTheme);
+                });
+            }
+
+
         const password = document.getElementById("{{ form.password.id_for_label }}");
         const toggle = document.querySelector(".password-toggle");
         const form = document.querySelector(".login-form");
