@@ -275,13 +275,29 @@ def lotes_view(request):
     hoy = timezone.localdate()
     limite_alerta = hoy + timedelta(days=30)
     query = request.GET.get("q", "").strip()
+    estado_filtro = request.GET.get("estado", "").strip()
 
-    lotes = Lote.objects.select_related("producto").order_by("fecha_vencimiento", "identificador")
+    lotes_qs = Lote.objects.select_related("producto").order_by("fecha_vencimiento", "identificador")
     if query:
-        lotes = lotes.filter(
+        lotes_qs = lotes_qs.filter(
             Q(identificador__icontains=query)
             | Q(producto__nombre__icontains=query)
         )
+
+    def obtener_estado_lote(lote):
+        if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy:
+            return "vencido"
+        
+        if not lote.fecha_vencimiento:
+            return "sin_vencimiento"
+        return "vigente"
+
+    estados_validos = {"vencido", "sin_vencimiento", "vigente"}
+    if estado_filtro in estados_validos:
+        lotes = [lote for lote in lotes_qs if obtener_estado_lote(lote) == estado_filtro]
+    else:
+        estado_filtro = ""
+        lotes = list(lotes_qs)
 
     return render(
         request,
@@ -291,6 +307,8 @@ def lotes_view(request):
             "hoy": hoy,
             "limite_alerta": limite_alerta,
             "query": query,
+            "estado_filtro": estado_filtro,
+            "tiene_filtros": bool(query or estado_filtro),
         },
     )
 

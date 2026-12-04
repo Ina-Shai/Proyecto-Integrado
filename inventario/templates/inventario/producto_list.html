@@ -16,18 +16,18 @@
 
     <div class="panel" style="margin-bottom: 16px;">
         <style>
-            .filtros-productos {
+            .filtros-lotes {
                 display: flex;
                 gap: 8px;
                 align-items: center;
                 flex-wrap: wrap;
             }
-            .filtros-productos input[type="text"] {
+            .filtros-lotes input[type="text"] {
                 flex: 1 1 200px;
                 min-width: 180px;
                 width: auto;
             }
-            .filtros-productos select {
+            .filtros-lotes select {
                 width: auto !important;
                 min-width: 135px;
                 max-width: 190px;
@@ -35,7 +35,7 @@
             }
         </style>
 
-        <form method="GET" class="filtros-productos">
+        <form method="GET" class="filtros-lotes">
             <input
                 type="text"
                 name="q"
@@ -62,7 +62,7 @@
             </select>
 
             <select name="activo" aria-label="Filtrar por estado activo">
-                <option value="">Activo</option>
+                <option value="">Filtrar Activo...</option>
                 <option value="1" {% if activo_filtro == '1' %}selected{% endif %}>Activos</option>
                 <option value="0" {% if activo_filtro == '0' %}selected{% endif %}>Inactivos</option>
             </select>
@@ -114,14 +114,24 @@
                                     <span class="badge bad">Inactivo</span>
                                 {% endif %}
                             </td>
-                            <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                <a href="{% url 'producto_update' producto.pk %}" class="btn-secondary">Editar</a>
-                                <form method="POST" action="{% url 'producto_desactivar' producto.pk %}" style="display: inline;">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn-secondary">
-                                        {% if producto.esta_activo %}Desactivar{% else %}Activar{% endif %}
-                                    </button>
-                                </form>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
+                                    <a
+                                        href="{% url 'producto_update' producto.pk %}"
+                                        class="btn-secondary"
+                                        style="white-space: nowrap; min-width: 92px; text-align: center; justify-content: center;"
+                                    >Editar</a>
+                                    <form method="POST" action="{% url 'producto_desactivar' producto.pk %}" style="display: inline-flex; align-items: center; margin: 0;">
+                                        {% csrf_token %}
+                                        <button
+                                            type="submit"
+                                            class="btn-secondary"
+                                            style="white-space: nowrap; min-width: 92px; text-align: center; justify-content: center;"
+                                        >
+                                            {% if producto.esta_activo %}Desactivar{% else %}Activar{% endif %}
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     {% empty %}
@@ -160,3 +170,6 @@
         {% endif %}
     </div>
 {% endblock %}
+```[cite: 12]
+
+Si sigue viéndose raro después de recargar sin caché, mándame una captura de esa columna `Acciones` y vemos qué estilo de `estilo.css` le está ganando. ¿Cómo se ve ahora?

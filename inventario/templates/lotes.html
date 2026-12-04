@@ -1,6 +1,6 @@
 {% extends 'inventario/base.html' %}
 
-{% block title %}Lotes · Riza tus Rizos{% endblock %}
+{% block title %}Lotes · titulo{% endblock %}
 
 {% block content %}
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
@@ -14,23 +14,71 @@
 
 </div>
     
+ <div class="panel" style="margin-bottom: 16px;">
+        <style>
+            .filtros-productos {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .filtros-productos input[type="text"] {
+                flex: 1 1 200px;
+                min-width: 180px;
+                width: auto;
+            }
+            .filtros-productos select {
+                width: auto !important;
+                min-width: 135px;
+                max-width: 190px;
+                flex: 0 1 auto;
+            }
+        </style>
 
 
-    <div class="panel" style="margin-bottom: 16px;">
-        <form method="GET" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        
+        <style>
+            .filtros-lotes {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .filtros-lotes input[type="text"] {
+                flex: 1 1 200px;
+                min-width: 180px;
+                width: auto;
+            }
+            .filtros-lotes select {
+                width: auto !important;
+                min-width: 150px;
+                max-width: 200px;
+                flex: 0 1 auto;
+            }
+        </style>
+
+        <form method="GET" class="filtros-lotes">
             <input
                 type="text"
                 name="q"
                 value="{{ query }}"
                 placeholder="Buscar por identificador o producto..."
-                style="flex: 1; min-width: 240px;"
             >
-            <button type="submit" class="btn-primary">Buscar</button>
-            
-            {% if query %}
+
+            <select name="estado" aria-label="Filtrar por estado de lote">
+                <option value="">Todos los estados</option>
+                <option value="vencido" {% if estado_filtro == 'vencido' %}selected{% endif %}>Vencido</option>
+                <option value="vigente" {% if estado_filtro == 'vigente' %}selected{% endif %}>Vigente</option>
+                <option value="sin_vencimiento" {% if estado_filtro == 'sin_vencimiento' %}selected{% endif %}>Sin vencimiento</option>
+            </select>
+
+            <button type="submit" class="btn-primary">Filtrar</button>
+
+            {% if tiene_filtros %}
                 <a href="{% url 'lotes' %}" class="btn-secondary">Limpiar</a>
             {% endif %}
         </form>
+    </div>
     </div>
 
     <div class="panel">
@@ -61,8 +109,6 @@
                             <td>
                                 {% if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy %}
                                     <span class="badge-alerta badge-alerta--vencido">Vencido</span>
-                                {% elif lote.fecha_vencimiento and lote.fecha_vencimiento >= hoy and lote.fecha_vencimiento <= limite_alerta and lote.existencias > 0 %}
-                                    <span class="badge-alerta badge-alerta--tres-meses">Próximo a vencer</span>
                                 {% elif not lote.fecha_vencimiento %}
                                     <span class="badge-alerta badge-alerta--sin-fecha">{{ lote.get_estado_display }}</span>
                                 {% else %}
