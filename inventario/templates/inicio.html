@@ -38,8 +38,8 @@
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; margin-top: 18px;">
-        <div class="panel">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: stretch; margin-top: 18px;">
+        <div class="panel" style="height: 100%; box-sizing: border-box;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;">
                 <h2 style="margin: 0;">Vencimientos a la vista</h2>
                 <a href="{% url 'alertas' %}" style="font-size: 0.9rem;" class="btn-secondary">Ver todos</a>
@@ -67,19 +67,39 @@
             {% endfor %}
         </div>
 
-        <div class="panel">
-            <h2 style="margin-top: 0; margin-bottom: 12px;">Accesos rápidos</h2>
-            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-                <a href="{% url 'producto_create' %}" class="btn-secondary" style="text-decoration: none;">
-                    Nuevo producto
-                </a>
-                <a href="{% url 'lotes' %}" class="btn-secondary" style="text-decoration: none;">
-                    Ver lotes
-                </a>
-                <a href="{% url 'movimientos' %}" class="btn-secondary" style="text-decoration: none;">
-                    Ver movimientos
-                </a>
-            </div>
+       <div class="panel" style="height: 100%; box-sizing: border-box; display: flex; flex-direction: column;">
+        <h2 style="margin-top: 0; margin-bottom: 16px;">Accesos rápidos</h2>
+        <div style="display: flex; flex-direction: column; gap: 16px; flex: 1;">
+            <a
+                href="{% url 'producto_create' %}"
+                class="btn-secondary"
+                style="text-decoration: none; flex: 1; min-height: 68px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 600; padding: 14px 20px; box-sizing: border-box;"
+            >
+                Nuevo producto
+            </a>
+            <a
+                href="{% url 'lotes_create' %}"
+                class="btn-secondary"
+                style="text-decoration: none; flex: 1; min-height: 68px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 600; padding: 14px 20px; box-sizing: border-box;"
+            >
+                Nuevo lote
+            </a>
+            <a
+                href="{% url 'movimientos' %}"
+                class="btn-secondary"
+                style="text-decoration: none; flex: 1; min-height: 68px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 600; padding: 14px 20px; box-sizing: border-box;"
+            >
+                Registrar movimiento
+            </a>
+
+            <a
+                href="{% url 'historial_movimientos' %}"
+                class="btn-secondary"
+                style="text-decoration: none; flex: 1; min-height: 68px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 600; padding: 14px 20px; box-sizing: border-box;"
+            >
+                Ver historial de movimientos
+            </a>
         </div>
     </div>
+</div>
 {% endblock %}
