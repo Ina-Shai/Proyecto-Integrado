@@ -42,7 +42,7 @@
         <div class="panel">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;">
                 <h2 style="margin: 0;">Vencimientos a la vista</h2>
-                <a href="{% url 'alertas' %}" style="font-size: 0.9rem;">Ver todos</a>
+                <a href="{% url 'alertas' %}" style="font-size: 0.9rem;" class="btn-secondary">Ver todos</a>
             </div>
 
             {% for lote in vencimientos_a_la_vista %}
@@ -83,6 +83,3 @@
         </div>
     </div>
 {% endblock %}
-```[cite: 21]
-
-Guarda `inicio.html` y recarga con **Ctrl + Shift + R** (o revisa en el otro navegador si el CSS sigue en caché). ¿Cómo se ve ahora **Vencimientos a la vista**?

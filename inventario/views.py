@@ -166,6 +166,18 @@ class LotesCreateView(PermissionRequiredMixin, CreateView):
         messages.success(self.request, "Lote registrado exitosamente.")
         return super().form_valid(form)
 
+class LotesUpdateView(PermissionRequiredMixin, UpdateView):
+    model = Lote
+    permission_required = "inventario.change_lote"
+    raise_exception = True
+    form_class = LotesForm
+    template_name = 'inventario/formulario_lote.html'
+    success_url = reverse_lazy('lotes')
+
+    def form_valid(self, form):
+        messages.success(self.request, "Lote actualizado exitosamente.")
+        return super().form_valid(form)
+
 # 3. Edición de Productos
 class ProductoUpdateView(PermissionRequiredMixin, UpdateView):
     model = Producto

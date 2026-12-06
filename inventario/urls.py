@@ -26,4 +26,5 @@ urlpatterns = [
     path("lotes/", views.lotes_view, name="lotes"),
     path("alertas/", views.alertas_view, name="alertas"),
     path('lotes/nuevo/', LotesCreateView.as_view(), name='lotes_create'),
+    path("lotes/<int:pk>/editar/", views.LotesUpdateView.as_view(), name="lote_editar"),
 ]

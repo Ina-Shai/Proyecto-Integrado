@@ -82,58 +82,57 @@
     </div>
 
     <div class="panel">
-        <div class="table-wrap">
-            <table>
-                <thead>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Identificador</th>
+                    <th>Producto</th>
+                    <th>Vencimiento</th>
+                    <th>Existencias</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lote in lotes %}
                     <tr>
-                        <th>Identificador</th>
-                        <th>Producto</th>
-                        <th>Vencimiento</th>
-                        <th>Existencias</th>
-                        <th>Estado</th>
+                        <td>{{ lote.identificador }}</td>
+                        <td>{{ lote.producto.nombre }}</td>
+                        <td>
+                            {% if lote.fecha_vencimiento %}
+                                {{ lote.fecha_vencimiento|date:"d/m/Y" }}
+                            {% else %}
+                                <span class="muted">Sin vencimiento</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ lote.existencias }}</td>
+                        <td>
+                            {% if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy %}
+                                <span class="badge-alerta badge-alerta--vencido">Vencido</span>
+                            {% elif not lote.fecha_vencimiento %}
+                                <span class="badge-alerta badge-alerta--sin-fecha">{{ lote.get_estado_display }}</span>
+                            {% else %}
+                                <span class="badge-alerta badge-alerta--vigente">{{ lote.get_estado_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'lote_editar' lote.pk %}" class="btn-secondary">Editar</a>
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {% for lote in lotes %}
-                        <tr>
-                            <td>{{ lote.identificador }}</td>
-                            <td>{{ lote.producto.nombre }}</td>
-                            <td>
-                                {% if lote.fecha_vencimiento %}
-                                    {{ lote.fecha_vencimiento|date:"d/m/Y" }}
-                                {% else %}
-                                    <span class="muted">Sin vencimiento</span>
-                                {% endif %}
-                            </td>
-                            <td>{{ lote.existencias }}</td>
-                            <td>
-                                {% if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy %}
-                                    <span class="badge-alerta badge-alerta--vencido">Vencido</span>
-                                {% elif not lote.fecha_vencimiento %}
-                                    <span class="badge-alerta badge-alerta--sin-fecha">{{ lote.get_estado_display }}</span>
-                                {% else %}
-                                    <span class="badge-alerta badge-alerta--vigente">{{ lote.get_estado_display }}</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr>
-                            <td colspan="5" class="muted">
-                                {% if query %}
-                                    No se encontraron lotes para "{{ query }}".
-                                {% else %}
-                                    No hay lotes registrados.
-                                {% endif %}
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="muted">
+                            {% if query %}
+                                No se encontraron lotes para "{{ query }}".
+                            {% else %}
+                                No hay lotes registrados.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
+</div>
 {% endblock %}
-```[cite: 19]
-
-*(Si en tu modelo `Lote`, `get_estado_display()` devuelve `"Por vencer · entre 3 y 5 meses"` o algo similar en algún caso vigente/próximo, puedes cambiar esa rama a `badge-alerta--cinco-meses` o avisarme cómo se llama el choice en `models.py` para dejarlo exacto).*
-
-Guarda `lotes.html` y recarga con **Ctrl + Shift + R** (o en el otro navegador si ves caché). ¿Qué tal queda?

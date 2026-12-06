@@ -3,17 +3,23 @@
 {% block title %}Formulario de Lote · Riza tus Rizos{% endblock %}
 
 {% block content %}
-    <h1>Registrar Lote</h1>
-    <p class="muted">Completa los datos del lote en una vista cómoda para celular y PC.</p>
+
+    {% if object or form.instance.pk %}
+    <h1>Editar Lote</h1>
+    <p>Modifica los datos del lote seleccionado.</p>
+    {% else %}
+        <h1>Registrar Lote</h1>
+        <p>Completa los datos del lote en una vista cómoda para celular y PC.</p>
+    {% endif %}
 
     <div class="panel" style="max-width: 640px;">
         <form method="POST">
             {% csrf_token %}
             {{ form.as_p }}
 
-            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-                <button type="submit" class="btn-primary">Guardar Lote</button>
-            </div>
+            <a href="{% url 'lotes' %}" class="btn-secondary">Cancelar</a>
+            <button type="submit" class="btn-primary">Guardar Lote</button>
+            
         </form>
     </div>
 {% endblock %}
