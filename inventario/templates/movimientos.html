@@ -3,6 +3,47 @@
 {% block title %}Movimientos · Riza tus Rizos{% endblock %}
 
 {% block content %}
+
+    <style>
+    .combobox-wrap {
+        position: relative;
+        width: 100%;
+    }
+    .combobox-input {
+        width: 100%;
+        padding: 8px;
+        box-sizing: border-box;
+    }
+    .combobox-menu {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        max-height: 220px;
+        overflow-y: auto;
+        z-index: 40;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 8px;
+        background: var(--panel-bg, var(--card-bg, #111827));
+        color: inherit;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+    .combobox-item {
+        padding: 8px 10px;
+        cursor: pointer;
+        font-size: 0.92rem;
+    }
+    .combobox-item:hover,
+    .combobox-item.is-active {
+        background: rgba(16, 185, 129, 0.18);
+    }
+    .combobox-empty {
+        padding: 8px 10px;
+        font-size: 0.88rem;
+        opacity: 0.75;
+    }
+    </style>
+
     <h1>Movimientos de Inventario</h1>
     <p class="muted">Registro de entradas y salidas de productos.</p>
 
@@ -35,8 +76,8 @@
                 </div>
 
                 <div>
-                    <label for="id_producto">Producto</label><br>
-                    <select name="producto" id="id_producto" required style="width: 100%; padding: 8px;">
+                    <label for="id_producto_buscar">Producto</label><br>
+                    <select name="producto" id="id_producto" required style="display: none;">
                         <option value="">Selecciona un producto...</option>
                         {% for producto in productos %}
                             <option value="{{ producto.pk }}" {% if movimiento_form.producto.value|stringformat:"s" == producto.pk|stringformat:"s" %}selected{% endif %}>
@@ -44,21 +85,27 @@
                             </option>
                         {% endfor %}
                     </select>
+                    <div class="combobox-wrap" data-select-id="id_producto" data-placeholder="Buscar o elegir producto..."></div>
                     {% for error in movimiento_form.producto.errors %}
                         <small style="color: #b91c1c;">{{ error }}</small>
                     {% endfor %}
                 </div>
 
                 <div>
-                    <label for="id_lote">Lote</label><br>
-                    <select name="lote" id="id_lote" required style="width: 100%; padding: 8px;">
+                    <label for="id_lote_buscar">Lote</label><br>
+                    <select name="lote" id="id_lote" required style="display: none;">
                         <option value="">Selecciona un lote...</option>
                         {% for lote in lotes %}
-                            <option value="{{ lote.pk }}" {% if movimiento_form.lote.value|stringformat:"s" == lote.pk|stringformat:"s" %}selected{% endif %}>
+                            <option
+                                value="{{ lote.pk }}"
+                                data-producto-id="{{ lote.producto_id }}"
+                                {% if movimiento_form.lote.value|stringformat:"s" == lote.pk|stringformat:"s" %}selected{% endif %}
+                            >
                                 {{ lote.identificador }} · {{ lote.producto.nombre }} (Disp: {{ lote.existencias }})
                             </option>
                         {% endfor %}
                     </select>
+                    <div class="combobox-wrap" data-select-id="id_lote" data-placeholder="Buscar o elegir lote..."></div>
                     {% for error in movimiento_form.lote.errors %}
                         <small style="color: #b91c1c;">{{ error }}</small>
                     {% endfor %}
@@ -196,6 +243,147 @@
                         document.body.append(envio);
                         HTMLFormElement.prototype.submit.call(envio);
                     });
+                })();
+            </script>
+
+            <script>
+                (() => {
+                    const normalizar = (texto) =>
+                        (texto || "")
+                            .toLowerCase()
+                            .normalize("NFD")
+                            .replace(/[\u0300-\u036f]/g, "")
+                            .trim();
+
+                    const comboboxes = [];
+
+                    document.querySelectorAll(".combobox-wrap").forEach((wrap) => {
+                        const select = document.getElementById(wrap.dataset.selectId);
+                        if (!select) return;
+
+                        const input = document.createElement("input");
+                        input.type = "text";
+                        input.autocomplete = "off";
+                        input.placeholder = wrap.dataset.placeholder || "Buscar...";
+                        input.className = "combobox-input";
+
+                        const menu = document.createElement("div");
+                        menu.className = "combobox-menu";
+                        menu.hidden = true;
+
+                        wrap.append(input, menu);
+
+                        const sincronizarDesdeSelect = () => {
+                            const opt = select.options[select.selectedIndex];
+                            input.value = opt && opt.value ? opt.textContent.trim() : "";
+                        };
+
+                        const renderOpciones = (filtrarPorTexto = true) => {
+                            const consulta = filtrarPorTexto ? normalizar(input.value) : "";
+                            const productoSeleccionado =
+                                select.id === "id_lote"
+                                    ? document.getElementById("id_producto")?.value
+                                    : "";
+
+                            const opciones = Array.from(select.options).filter((opt) => {
+                                if (!opt.value) return false;
+                                if (
+                                    select.id === "id_lote" &&
+                                    productoSeleccionado &&
+                                    opt.dataset.productoId !== productoSeleccionado
+                                ) {
+                                    return false;
+                                }
+                                if (!consulta) return true;
+                                return normalizar(opt.textContent).includes(consulta);
+                            });
+
+                            menu.innerHTML = "";
+                            if (!opciones.length) {
+                                const vacio = document.createElement("div");
+                                vacio.className = "combobox-empty";
+                                vacio.textContent = "Sin coincidencias.";
+                                menu.append(vacio);
+                                menu.hidden = false;
+                                return;
+                            }
+
+                            opciones.forEach((opt) => {
+                                const item = document.createElement("div");
+                                item.className = "combobox-item";
+                                if (opt.value === select.value) {
+                                    item.classList.add("is-active");
+                                }
+                                item.textContent = opt.textContent.trim();
+                                item.addEventListener("mousedown", (e) => {
+                                    e.preventDefault();
+                                    select.value = opt.value;
+                                    input.value = opt.textContent.trim();
+                                    menu.hidden = true;
+                                    select.dispatchEvent(new Event("change", { bubbles: true }));
+                                });
+                                menu.append(item);
+                            });
+
+                            menu.hidden = false;
+                        };
+
+                        input.addEventListener("focus", () => {
+                            renderOpciones(false);
+                        });
+
+                        input.addEventListener("input", () => {
+                            select.value = "";
+                            renderOpciones(true);
+                        });
+
+                        input.addEventListener("keydown", (e) => {
+                            if (e.key === "Enter" && !menu.hidden) {
+                                e.preventDefault();
+                                const primero = menu.querySelector(".combobox-item");
+                                if (primero) primero.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+                            } else if (e.key === "Escape") {
+                                menu.hidden = true;
+                            }
+                        });
+
+                        document.addEventListener("click", (e) => {
+                            if (!wrap.contains(e.target)) {
+                                menu.hidden = true;
+                                sincronizarDesdeSelect();
+                            }
+                        });
+
+                        sincronizarDesdeSelect();
+                        comboboxes.push({ select, input, menu, sincronizarDesdeSelect });
+                    });
+
+                    const productoSelect = document.getElementById("id_producto");
+                    const loteCombo = comboboxes.find((c) => c.select.id === "id_lote");
+                    if (productoSelect && loteCombo) {
+                        productoSelect.addEventListener("change", () => {
+                            const loteActual = loteCombo.select.options[loteCombo.select.selectedIndex];
+                            if (
+                                loteActual &&
+                                loteActual.value &&
+                                productoSelect.value &&
+                                loteActual.dataset.productoId !== productoSelect.value
+                            ) {
+                                loteCombo.select.value = "";
+                                loteCombo.input.value = "";
+                            }
+                        });
+                    }
+
+                    const formMov = document.getElementById("form-movimiento");
+                    if (formMov) {
+                        formMov.addEventListener("submit", () => {
+                            comboboxes.forEach((c) => {
+                                c.input.value = "";
+                                c.menu.hidden = true;
+                            });
+                        });
+                    }
                 })();
             </script>
         </form>
