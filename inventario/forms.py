@@ -86,8 +86,11 @@ class ProductoForm(forms.ModelForm):
         }
 
     def clean_codigo(self):
-        codigo = self.cleaned_data.get('codigo')
-        query = Producto.objects.filter(codigo=codigo)
+        codigo = (self.cleaned_data.get('codigo') or '').strip()
+        if not codigo:
+            raise forms.ValidationError("Debes ingresar un código de producto.")
+
+        query = Producto.objects.filter(codigo__iexact=codigo)
 
         if self.instance and self.instance.pk:
             query = query.exclude(pk=self.instance.pk)
