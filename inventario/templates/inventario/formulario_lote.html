@@ -13,13 +13,34 @@
     {% endif %}
 
     <div class="panel" style="max-width: 640px;">
-        <form method="POST">
-            {% csrf_token %}
-            {{ form.as_p }}
+    <form method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
 
-            <a href="{% url 'lotes' %}" class="btn-secondary">Cancelar</a>
-            <button type="submit" class="btn-primary">Guardar Lote</button>
-            
-        </form>
-    </div>
+        {% if form.instance.pk and form.instance.fecha_vencimiento %}
+            <div style="margin-top: 8px; margin-bottom: 16px;">
+                <small class="muted" style="display: block;">
+                    Fecha actual registrada: {{ form.instance.fecha_vencimiento|date:"d/m/Y" }}
+                </small>
+            </div>
+        {% endif %}
+
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px;">
+            <a
+                href="{% url 'lotes' %}"
+                class="btn-secondary"
+                style="display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; line-height: 1.2; text-decoration: none; box-sizing: border-box;"
+            >
+                Cancelar
+            </a>
+            <button
+                type="submit"
+                class="btn-primary"
+                style="display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; line-height: 1.2; box-sizing: border-box;"
+            >
+                Guardar Lote
+            </button>
+        </div>
+    </form>
+</div>
 {% endblock %}

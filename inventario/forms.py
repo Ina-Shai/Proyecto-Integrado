@@ -18,7 +18,10 @@ class LotesForm(forms.ModelForm):
             'ubicacion': forms.Select(attrs={'class': 'form-select'}),
             'identificador': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. L-2026-001'}),
             'existencias': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
-            'fecha_vencimiento': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'fecha_vencimiento': forms.DateInput(
+                format='%Y-%m-%d',
+                attrs={'class': 'form-control', 'type': 'date'},
+            ),
         }
 
     def __init__(self, *args, **kwargs):
