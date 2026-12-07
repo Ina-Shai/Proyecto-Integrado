@@ -89,6 +89,12 @@ class RolSistema(models.Model):
 
     class Meta:
         ordering = ("nombre",)
+        constraints = [
+            models.UniqueConstraint(
+                Lower("nombre"),
+                name="cuentas_rol_nombre_unico_ci",
+            ),
+        ]
         verbose_name = "rol del sistema"
         verbose_name_plural = "roles del sistema"
 

@@ -985,6 +985,286 @@ class RolSistemaTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class CrearRolSistemaTests(TestCase):
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            username="admin_roles",
+            email="admin_roles@example.com",
+            password="Admin2026!",
+        )
+        self.normal = get_user_model().objects.create_user(
+            username="usuario_roles",
+            email="usuario_roles@example.com",
+            password="Normal2026!",
+        )
+        Cuenta.objects.create(
+            usuario=self.normal,
+            correo=self.normal.email,
+            activa=True,
+            correo_verificado=True,
+        )
+        self.client.force_login(self.admin)
+        self.permiso_producto = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="add_producto",
+        )
+
+    def test_formulario_usa_la_misma_matriz_y_permisos_que_crear_grupo(self):
+        response_rol = self.client.get(reverse("crear_rol"))
+        response_grupo = self.client.get(reverse("crear_grupo"))
+
+        self.assertEqual(response_rol.status_code, 200)
+        self.assertEqual(response_grupo.status_code, 200)
+        ids_permisos_rol = set(
+            response_rol.context["form"].fields["permisos"].queryset.values_list(
+                "pk",
+                flat=True,
+            )
+        )
+        ids_permisos_grupo = set(
+            response_grupo.context["form"].fields["permisos"].queryset.values_list(
+                "pk",
+                flat=True,
+            )
+        )
+        self.assertEqual(ids_permisos_rol, ids_permisos_grupo)
+        self.assertEqual(
+            response_rol.context["modulos_permisos"],
+            response_grupo.context["modulos_permisos"],
+        )
+        self.assertContains(
+            response_rol,
+            "Bitácora de auditoría · Cuentas",
+        )
+        self.assertContains(
+            response_rol,
+            "Intentos de inicio de sesión · Cuentas",
+        )
+        self.assertContains(
+            response_rol,
+            "Permisos técnicos de autenticación y seguridad",
+        )
+        self.assertContains(response_rol, "0 permisos seleccionados")
+        self.assertContains(response_rol, 'id="group-permissions-summary"')
+        self.assertTrue(
+            all(
+                modulo["seleccionados"] == 0
+                for modulo in response_rol.context["modulos_permisos"]
+            )
+        )
+
+    def crear_rol(self, nombre, permisos=None):
+        permisos = permisos or [self.permiso_producto.pk]
+        return self.client.post(
+            reverse("crear_rol"),
+            {
+                "nombre": nombre,
+                "descripcion": "Permisos para tareas específicas.",
+                "permisos": [str(pk) for pk in permisos],
+            },
+        )
+
+    def test_post_invalido_conserva_permisos_y_contadores_por_modulo(self):
+        self.crear_rol("Rol existente")
+        permiso_intentos = Permission.objects.get(
+            content_type__app_label="cuentas",
+            codename="view_intentoiniciosesion",
+        )
+
+        response = self.client.post(
+            reverse("crear_rol"),
+            {
+                "nombre": "ROL EXISTENTE",
+                "descripcion": "Descripción que debe conservarse.",
+                "permisos": [
+                    str(self.permiso_producto.pk),
+                    str(permiso_intentos.pk),
+                ],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("nombre", response.context["form"].errors)
+        self.assertEqual(
+            response.context["form"]["descripcion"].value(),
+            "Descripción que debe conservarse.",
+        )
+        modulos = {
+            modulo["nombre"]: modulo
+            for modulo in response.context["modulos_permisos"]
+        }
+        self.assertEqual(modulos["Productos"]["seleccionados"], 1)
+        self.assertEqual(
+            modulos["Intentos de inicio de sesión"]["seleccionados"],
+            1,
+        )
+        self.assertTrue(
+            any(
+                permiso["seleccionado"]
+                and permiso["objeto"].pk == self.permiso_producto.pk
+                for permiso in modulos["Productos"]["permisos"]
+            )
+        )
+        self.assertTrue(
+            any(
+                permiso["seleccionado"]
+                and permiso["objeto"].pk == permiso_intentos.pk
+                for permiso in modulos["Intentos de inicio de sesión"]["permisos"]
+            )
+        )
+
+    def test_crea_rol_con_permisos_existentes_y_lo_hace_asignable(self):
+        cantidad_permisos = Permission.objects.count()
+        response = self.crear_rol("Coordinación de inventario")
+
+        self.assertRedirects(
+            response,
+            reverse("gestion_roles"),
+            fetch_redirect_response=False,
+        )
+        rol = RolSistema.objects.get(nombre="Coordinación de inventario")
+        self.assertTrue(rol.codigo.startswith("ROL_"))
+        self.assertFalse(rol.protegido)
+        self.assertTrue(rol.personalizable)
+        self.assertEqual(Permission.objects.count(), cantidad_permisos)
+        self.assertTrue(
+            rol.grupo.permissions.filter(
+                pk=self.permiso_producto.pk
+            ).exists()
+        )
+        permiso_visualizacion = Permission.objects.get(
+            content_type__app_label="inventario",
+            codename="view_producto",
+        )
+        self.assertTrue(
+            rol.grupo.permissions.filter(
+                pk=permiso_visualizacion.pk
+            ).exists()
+        )
+        self.assertTrue(
+            Bitacora.objects.filter(
+                accion="crear_rol",
+                entidad="Rol",
+                entidad_id=str(rol.pk),
+                ejecutor=self.admin,
+            ).exists()
+        )
+        bitacora_filtrada = self.client.get(
+            reverse("bitacora"),
+            {"rol": rol.pk},
+        )
+        self.assertContains(bitacora_filtrada, "Crear rol")
+
+        self.normal.groups.add(rol.grupo)
+        gestion = self.client.get(reverse("gestion_roles"), {"grupo": rol.grupo_id})
+        self.assertContains(gestion, rol.nombre)
+        resumen = next(
+            item
+            for item in gestion.context["roles_resumen"]
+            if item["nombre"] == rol.nombre
+        )
+        self.assertEqual(resumen["total"], 1)
+
+        crear_usuario = self.client.get(reverse("crear_usuario"))
+        self.assertIn(
+            rol.grupo,
+            crear_usuario.context["form"].fields["rol"].queryset,
+        )
+        editar_usuario = self.client.get(
+            reverse("editar_usuario", args=(self.normal.pk,))
+        )
+        self.assertIn(
+            rol.grupo,
+            editar_usuario.context["form"].fields["rol"].queryset,
+        )
+
+    def test_rechaza_nombre_vacio_duplicado_y_permisos_protegidos(self):
+        self.crear_rol("Coordinación")
+        cantidad_roles = RolSistema.objects.count()
+
+        vacio = self.crear_rol("")
+        self.assertEqual(vacio.status_code, 200)
+        self.assertIn("nombre", vacio.context["form"].errors)
+
+        duplicado = self.crear_rol("COORDINACIÓN")
+        self.assertEqual(duplicado.status_code, 200)
+        self.assertIn("nombre", duplicado.context["form"].errors)
+        self.assertEqual(RolSistema.objects.count(), cantidad_roles)
+
+        permiso_protegido = Permission.objects.get(
+            content_type__app_label="auth",
+            codename="change_user",
+        )
+        protegido = self.crear_rol(
+            "Rol con permiso protegido",
+            [permiso_protegido.pk],
+        )
+        self.assertEqual(protegido.status_code, 200)
+        self.assertIn("permisos", protegido.context["form"].errors)
+        self.assertFalse(
+            RolSistema.objects.filter(
+                nombre="Rol con permiso protegido"
+            ).exists()
+        )
+
+        sin_permisos = self.client.post(
+            reverse("crear_rol"),
+            {
+                "nombre": "Rol sin permisos",
+                "descripcion": "Se conserva el texto.",
+            },
+        )
+        self.assertEqual(sin_permisos.status_code, 200)
+        self.assertIn("permisos", sin_permisos.context["form"].errors)
+        self.assertEqual(
+            sin_permisos.context["form"]["nombre"].value(),
+            "Rol sin permisos",
+        )
+        self.assertFalse(
+            RolSistema.objects.filter(nombre="Rol sin permisos").exists()
+        )
+
+    def test_solo_administrador_puede_crear_roles(self):
+        self.client.force_login(self.normal)
+
+        response = self.client.post(
+            reverse("crear_rol"),
+            {"nombre": "No autorizado"},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            RolSistema.objects.filter(nombre="No autorizado").exists()
+        )
+
+    def test_permiso_de_bitacora_habilita_acceso_solo_al_rol_asignado(self):
+        permiso_bitacora = Permission.objects.get(
+            content_type__app_label="cuentas",
+            codename="view_bitacora",
+        )
+        self.crear_rol("Auditoría específica", [permiso_bitacora.pk])
+        rol = RolSistema.objects.get(nombre="Auditoría específica")
+        self.normal.groups.add(rol.grupo)
+        self.assertTrue(self.normal.has_perm("cuentas.view_bitacora"))
+        self.client.force_login(self.normal)
+
+        response = self.client.get(reverse("bitacora"))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_roles_no_se_pueden_eliminar_fisicamente_desde_admin(self):
+        self.crear_rol("Rol protegido contra borrado")
+        rol = RolSistema.objects.get(nombre="Rol protegido contra borrado")
+        request = self.client.get(reverse("gestion_roles")).wsgi_request
+
+        model_admin_rol = django_admin.site._registry[RolSistema]
+        model_admin_grupo = django_admin.site._registry[Group]
+        self.assertFalse(model_admin_rol.has_delete_permission(request, rol))
+        self.assertFalse(
+            model_admin_grupo.has_delete_permission(request, rol.grupo)
+        )
+
+
 class GestionUsuariosTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser(

@@ -1,10 +1,19 @@
 <div class="group-permissions-layout">
-    <section class="group-role-permissions" aria-labelledby="group-permissions-title">
+    <section
+        class="group-role-permissions{% if es_matriz_rol %} role-permission-matrix{% endif %}"
+        aria-labelledby="group-permissions-title"
+    >
         <div class="group-role-permissions-heading">
             <div>
-                <h3 id="group-permissions-title">Permisos del grupo</h3>
+                <h3 id="group-permissions-title">
+                    {% if es_matriz_rol %}Permisos del rol{% else %}Permisos del grupo{% endif %}
+                </h3>
                 <p class="muted">
+                    {% if es_matriz_rol %}
+                    Elige los permisos existentes que tendrán los usuarios asignados a este rol.
+                    {% else %}
                     Elige un módulo y marca los permisos que tendrán sus miembros.
+                    {% endif %}
                 </p>
             </div>
         </div>
@@ -13,7 +22,13 @@
             <label for="group-permission-module-select">Módulo</label>
             <select id="group-permission-module-select">
                 {% for modulo in modulos_permisos %}
-                <option value="{{ modulo.indice }}">{{ modulo.nombre }} · {{ modulo.aplicacion }}</option>
+                <option
+                    value="{{ modulo.indice }}"
+                    data-group-permission-label="{{ modulo.nombre }}{% if modulo.aplicacion %} · {{ modulo.aplicacion }}{% endif %}"
+                >
+                    {{ modulo.nombre }}{% if modulo.aplicacion %} · {{ modulo.aplicacion }}{% endif %}
+                    — {{ modulo.seleccionados }} permiso{{ modulo.seleccionados|pluralize }} seleccionado{{ modulo.seleccionados|pluralize }}
+                </option>
                 {% endfor %}
             </select>
         </div>
@@ -25,10 +40,26 @@
                 data-group-permission-module="{{ modulo.indice }}"
                 data-group-permission-app="{{ modulo.aplicacion }}"
                 data-group-permission-name="{{ modulo.nombre }}"
-                aria-label="Módulo: {{ modulo.nombre }} · Aplicación: {{ modulo.aplicacion }}"
+                aria-label="Módulo: {{ modulo.nombre }}{% if modulo.aplicacion %} · Aplicación: {{ modulo.aplicacion }}{% endif %}"
             >
-                <h2>Módulo: {{ modulo.nombre }}</h2>
+                <div class="permission-module-heading">
+                    <h2>Módulo: {{ modulo.nombre }}</h2>
+                    <span
+                        class="permission-module-count{% if modulo.seleccionados %} has-selection{% endif %}"
+                        data-group-permission-count
+                    >
+                        {{ modulo.seleccionados }} permiso{{ modulo.seleccionados|pluralize }} seleccionado{{ modulo.seleccionados|pluralize }}
+                    </span>
+                </div>
+                {% if modulo.aplicacion %}
                 <p class="muted">Aplicación: {{ modulo.aplicacion }}</p>
+                {% endif %}
+                {% if modulo.descripcion %}
+                <div class="permission-module-warning" role="note">
+                    <span class="permission-module-warning-icon" aria-hidden="true">!</span>
+                    <p>{{ modulo.descripcion }}</p>
+                </div>
+                {% endif %}
                 <div class="group-permission-options">
                     {% for permiso_ui in modulo.permisos %}
                     <label class="group-permission-option">
@@ -41,6 +72,8 @@
                         >
                         <span>{{ permiso_ui.nombre }}</span>
                     </label>
+                    {% empty %}
+                    <p class="muted">No hay permisos configurables en este módulo.</p>
                     {% endfor %}
                 </div>
             </section>
@@ -54,13 +87,16 @@
         {% endfor %}
     </section>
 
-    <section class="group-role-permissions" aria-labelledby="group-permissions-summary-title">
+    <section
+        id="group-permissions-summary"
+        class="group-role-permissions"
+        aria-labelledby="group-permissions-summary-title"
+        hidden
+    >
         <div class="group-role-permissions-heading">
             <h3 id="group-permissions-summary-title">Resumen</h3>
         </div>
-        <p id="group-permissions-summary-status" class="muted" aria-live="polite">
-            No hay permisos seleccionados.
-        </p>
+        <p id="group-permissions-summary-status" class="muted" aria-live="polite"></p>
         <ul id="group-permissions-summary-list" class="group-permissions-summary-list"></ul>
     </section>
 </div>
@@ -72,17 +108,39 @@
         const permisos = document.querySelectorAll(
             'input[name="{{ form.permisos.html_name }}"]'
         );
+        const resumenPanel = document.getElementById("group-permissions-summary");
         const resumenEstado = document.getElementById("group-permissions-summary-status");
         const resumenLista = document.getElementById("group-permissions-summary-list");
         if (!selector || !modulos.length) {
             return;
         }
 
+        const actualizarIndicadores = () => {
+            modulos.forEach((modulo) => {
+                const cantidad = modulo.querySelectorAll(
+                    'input[type="checkbox"]:checked'
+                ).length;
+                const etiqueta = cantidad === 1
+                    ? "1 permiso seleccionado"
+                    : `${cantidad} permisos seleccionados`;
+                const indicador = modulo.querySelector(
+                    "[data-group-permission-count]"
+                );
+                const opcion = selector.options[
+                    Number(modulo.dataset.groupPermissionModule)
+                ];
+                indicador.textContent = etiqueta;
+                indicador.classList.toggle("has-selection", cantidad > 0);
+                opcion.textContent = `${opcion.dataset.groupPermissionLabel} — ${etiqueta}`;
+            });
+        };
+
         const actualizarResumen = () => {
             const permisosPorModulo = new Map();
             const permisosSeleccionados = Array.from(permisos).filter(
                 (permiso) => permiso.checked
             );
+            actualizarIndicadores();
             permisos.forEach((permiso) => {
                 if (!permiso.checked) {
                     return;
@@ -111,13 +169,15 @@
                 const itemModulo = document.createElement("li");
                 itemModulo.className = "group-permissions-summary-module";
                 const encabezado = document.createElement("h4");
-                encabezado.textContent = `Módulo: ${modulo.nombre}`;
+                encabezado.textContent = modulo.nombre;
                 itemModulo.append(encabezado);
 
-                const aplicacion = document.createElement("p");
-                aplicacion.className = "group-permissions-summary-app";
-                aplicacion.textContent = `Aplicación: ${modulo.aplicacion}`;
-                itemModulo.append(aplicacion);
+                if (modulo.aplicacion) {
+                    const aplicacion = document.createElement("p");
+                    aplicacion.className = "group-permissions-summary-app";
+                    aplicacion.textContent = modulo.aplicacion;
+                    itemModulo.append(aplicacion);
+                }
 
                 const listaPermisos = document.createElement("ul");
                 modulo.permisos.sort((nombreA, nombreB) =>
@@ -131,15 +191,25 @@
                 resumenLista.append(itemModulo);
             });
 
-            resumenEstado.textContent = permisosPorModulo.size
-                ? `${permisosSeleccionados.length} permiso(s) en ${permisosPorModulo.size} módulo(s).`
-                : "No hay permisos seleccionados.";
+            resumenPanel.hidden = permisosSeleccionados.length === 0;
+            const cantidadPermisos = permisosSeleccionados.length;
+            const cantidadModulos = permisosPorModulo.size;
+            const etiquetaPermisos = cantidadPermisos === 1
+                ? "permiso"
+                : "permisos";
+            const etiquetaModulos = cantidadModulos === 1
+                ? "módulo"
+                : "módulos";
+            resumenEstado.textContent = cantidadPermisos
+                ? `${cantidadPermisos} ${etiquetaPermisos} en ${cantidadModulos} ${etiquetaModulos}.`
+                : "";
         };
 
         const mostrarModulo = () => {
             modulos.forEach((modulo) => {
                 modulo.hidden = modulo.dataset.groupPermissionModule !== selector.value;
             });
+            actualizarResumen();
         };
 
         selector.addEventListener("change", mostrarModulo);
@@ -147,6 +217,5 @@
             permiso.addEventListener("change", actualizarResumen);
         });
         mostrarModulo();
-        actualizarResumen();
     })();
 </script>

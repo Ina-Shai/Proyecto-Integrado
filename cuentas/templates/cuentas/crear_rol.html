@@ -1,0 +1,50 @@
+{% extends "inventario/base.html" %}
+
+{% block title %}Crear rol · Riza tus Rizos{% endblock %}
+
+{% block content %}
+<section class="gestion-page-heading">
+    <div>
+        <p class="gestion-eyebrow">Riza tus Rizos · Gestión interna</p>
+        <h1>Crear rol fijo</h1>
+        <p class="muted">Define un rol del sistema y selecciona sus capacidades desde los permisos existentes.</p>
+    </div>
+</section>
+
+<section class="card gestion-group-form-card">
+    <div class="gestion-card-heading">
+        <h2>Datos y permisos del rol</h2>
+        <p class="muted">Selecciona los permisos con la misma matriz disponible al crear grupos. Se asignarán al rol, no a usuarios individuales.</p>
+    </div>
+
+    <form method="post" class="role-create-form" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert-msg alert-error">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="gestion-fields-grid">
+            {% for field in form %}
+                {% if field.name == "permisos" %}
+                <div class="gestion-field gestion-field-full">
+                    {% include "cuentas/_group_permission_matrix.html" %}
+                </div>
+                {% else %}
+                <div class="gestion-field gestion-field-full">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}
+                    <span class="gestion-field-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+
+        <div class="gestion-form-actions role-create-actions">
+            <a href="{% url 'gestion_roles' %}" class="btn-secondary">Cancelar</a>
+            <button type="submit" class="btn-primary">Crear rol</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

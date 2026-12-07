@@ -1,4 +1,5 @@
 from math import ceil
+from uuid import uuid4
 
 from django.conf import settings
 from django.contrib import messages
@@ -7,12 +8,12 @@ from django.contrib.auth import (
     login as auth_login,
     logout as auth_logout,
 )
-from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.decorators import login_not_required, permission_required
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import EmailValidator
-from django.db import connection, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Q
 from django.core.paginator import Paginator
 from django.http import JsonResponse
@@ -20,6 +21,7 @@ from django.contrib.sessions.models import Session
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.encoding import force_str
+from django.utils.text import slugify
 from django.utils import timezone
 from django.utils.http import (
     urlsafe_base64_decode,
@@ -29,6 +31,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import (
     CrearGrupoOrganizacionalForm,
+    CrearRolSistemaForm,
     CrearUsuarioForm,
     EditarGrupoOrganizacionalForm,
     EditarUsuarioForm,
@@ -605,19 +608,13 @@ def editar_usuario_view(request, pk):
         raise PermissionDenied(
             "Las cuentas de Administrador son de solo lectura."
         )
-    rol_actual = next(
-        (
-            grupo
-            for grupo in usuario.groups.all()
-            if grupo.name in (
-                "ADMIN_SYS",
-                "GESTOR_OP",
-                "OPERADOR",
-                "AUDITOR",
-                "CONSULTA",
-            )
-        ),
-        None,
+    rol_actual = (
+        usuario.groups.filter(
+            rol_sistema__activo=True,
+            rol_sistema__protegido=False,
+        )
+        .select_related("rol_sistema")
+        .first()
     )
     try:
         cuenta = usuario.cuenta
@@ -695,12 +692,17 @@ def editar_usuario_view(request, pk):
                 with transaction.atomic():
                     correo_anterior = cuenta.correo if cuenta else usuario.email
                     correo_cambio = datos["correo"] != correo_anterior.strip().lower()
-                    rol_anterior = rol_actual.name if rol_actual else ""
-                    rol_nuevo = (
-                        datos["rol"].name
-                        if datos["rol"] is not None
-                        else rol_anterior
-                    )
+                    rol_anterior = ""
+                    if rol_actual:
+                        rol_anterior = rol_actual.name
+                        if rol_actual.name.startswith("ROL_"):
+                            rol_anterior = rol_actual.rol_sistema.nombre
+
+                    rol_nuevo = rol_anterior
+                    if datos["rol"] is not None:
+                        rol_nuevo = datos["rol"].name
+                        if datos["rol"].name.startswith("ROL_"):
+                            rol_nuevo = datos["rol"].rol_sistema.nombre
                     estado_anterior = datos_iniciales["activo"]
 
                     usuario.first_name = datos["nombre"]
@@ -740,15 +742,9 @@ def editar_usuario_view(request, pk):
                                     },
                                     nuevo={"grupo": "Desvinculado"},
                                 )
-                        roles_base = (
-                            "GESTOR_OP",
-                            "OPERADOR",
-                            "AUDITOR",
-                            "CONSULTA",
-                        )
                         usuario.groups.remove(
                             *usuario.groups.filter(
-                                name__in=("ADMIN_SYS",) + roles_base
+                                rol_sistema__isnull=False
                             )
                         )
                         usuario.groups.add(datos["rol"])
@@ -1024,7 +1020,7 @@ def _nombre_modulo_permiso_es(permiso):
 
     modelo = permiso.content_type.model_class()
     if modelo is not None:
-        return str(modelo._meta.verbose_name_plural)
+        return str(modelo._meta.verbose_name_plural).capitalize()
     return permiso.content_type.model.replace("_", " ").capitalize()
 
 
@@ -1068,8 +1064,8 @@ def _contexto_matriz_permisos_grupo(form):
     for permiso in campo.field.queryset:
         aplicacion = NOMBRES_APLICACIONES_PERMISOS.get(
             permiso.content_type.app_label,
-            permiso.content_type.app_label,
-        )
+            permiso.content_type.app_label.replace("_", " "),
+        ).capitalize()
         modulo = _nombre_modulo_permiso_es(permiso)
         modulos.setdefault((aplicacion, modulo), []).append(
             {
@@ -1085,9 +1081,95 @@ def _contexto_matriz_permisos_grupo(form):
             "aplicacion": clave[0],
             "nombre": clave[1],
             "permisos": permisos,
+            "seleccionados": sum(
+                permiso["seleccionado"] for permiso in permisos
+            ),
+            "descripcion": (
+                "Permisos técnicos de autenticación y seguridad; "
+                "revise su necesidad antes de asignarlos."
+                if clave == ("Cuentas", "Intentos de inicio de sesión")
+                else ""
+            ),
         }
         for indice, (clave, permisos) in enumerate(modulos.items())
     ]
+
+
+def _codigo_rol_unico(nombre):
+    base = slugify(nombre).replace("-", "_").upper()[:19].strip("_") or "ROL"
+    return f"ROL_{base}_{uuid4().hex[:6].upper()}"
+
+
+@administrador_required
+@require_http_methods(["GET", "POST"])
+def crear_rol_sistema_view(request):
+    if request.method == "POST":
+        form = CrearRolSistemaForm(request.POST)
+    else:
+        form = CrearRolSistemaForm(initial={"permisos": []})
+    form.fields["permisos"].queryset = _permisos_grupo_disponibles()
+
+    if request.method == "POST":
+        if form.is_valid():
+            datos = form.cleaned_data
+            permisos = _agregar_dependencias_visualizacion(
+                datos["permisos"]
+            )
+            try:
+                with transaction.atomic():
+                    codigo = _codigo_rol_unico(datos["nombre"])
+                    grupo = Group.objects.create(name=codigo)
+                    rol = RolSistema.objects.create(
+                        grupo=grupo,
+                        codigo=codigo,
+                        nombre=datos["nombre"],
+                        descripcion=datos["descripcion"],
+                        protegido=False,
+                        personalizable=True,
+                        activo=True,
+                    )
+                    grupo.permissions.set(permisos)
+                    registrar_bitacora(
+                        request,
+                        "crear_rol",
+                        "Rol",
+                        rol.pk,
+                        nuevo={
+                            "codigo": rol.codigo,
+                            "nombre": rol.nombre,
+                            "descripcion": rol.descripcion,
+                            "permisos": sorted(
+                                f"{permiso.content_type.app_label}.{permiso.codename}"
+                                for permiso in permisos
+                            ),
+                        },
+                    )
+            except IntegrityError:
+                form.add_error(
+                    "nombre",
+                    "No se pudo registrar el rol por un conflicto de datos. "
+                    "Verifica el nombre y vuelve a intentarlo.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"El rol {rol.nombre} se creó correctamente.",
+                )
+                return redirect("gestion_roles")
+        messages.error(
+            request,
+            "Revisa el nombre y los permisos seleccionados para el rol.",
+        )
+
+    return render(
+        request,
+        "cuentas/crear_rol.html",
+        {
+            "form": form,
+            "modulos_permisos": _contexto_matriz_permisos_grupo(form),
+            "es_matriz_rol": True,
+        },
+    )
 
 
 @administrador_required
@@ -1196,6 +1278,7 @@ def matriz_permisos_view(request, pk):
 ACCIONES_BITACORA = (
     ("crear_usuario", "Crear usuario"),
     ("editar_usuario", "Editar usuario"),
+    ("crear_rol", "Crear rol"),
     ("crear_grupo", "Crear grupo"),
     ("activar_usuario", "Activar usuario"),
     ("desactivar_usuario", "Desactivar usuario"),
@@ -1213,6 +1296,7 @@ ETIQUETAS_CAMPOS_BITACORA = {
     "rol": "Rol",
     "activo": "Estado",
     "nombre": "Nombre",
+    "descripcion": "Descripción",
     "apellidos": "Apellidos",
     "grupo": "Grupo",
     "permisos": "Permisos",
@@ -1280,7 +1364,7 @@ def _resumir_cambios_bitacora(registro, nombres_roles):
     return resumen or ["Sin diferencias detalladas."]
 
 
-@administrador_required
+@permission_required("cuentas.view_bitacora", raise_exception=True)
 @require_http_methods(["GET"])
 def bitacora_view(request):
     registros = (
@@ -1321,7 +1405,8 @@ def bitacora_view(request):
                 rol_seleccionado.nombre,
             )
             registros = registros.filter(
-                Q(entidad="Usuario", entidad_id__in=usuarios_con_rol)
+                Q(entidad="Rol", entidad_id=str(rol_seleccionado.pk))
+                | Q(entidad="Usuario", entidad_id__in=usuarios_con_rol)
                 | Q(
                     entidad="Usuario",
                     valor_anterior__rol__in=valores_rol,

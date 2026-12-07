@@ -665,13 +665,171 @@ th {
     display: none;
 }
 
+.permission-module-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
 .permission-module h2 {
     margin: 0;
     font-size: 18px;
 }
 
+.permission-module-count {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.permission-module-count.has-selection {
+    border-color: var(--green);
+    background: var(--alert-bg);
+    color: var(--green-hover);
+}
+
 .permission-module > p {
     margin: 4px 0 12px;
+}
+
+.role-permission-matrix {
+    padding: 20px;
+}
+
+.role-permission-matrix .permission-module-selector {
+    max-width: 560px;
+    margin: 20px 0 26px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+}
+
+.role-permission-matrix .permission-module-selector label {
+    margin-bottom: 8px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.role-permission-matrix .permission-module-selector select {
+    border-color: var(--input-border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.role-permission-matrix .permission-module {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.role-permission-matrix .permission-module-heading {
+    margin-bottom: 8px;
+}
+
+.role-permission-matrix .permission-module h2 {
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.role-permission-matrix .permission-module-count {
+    font-weight: 600;
+}
+
+.role-permission-matrix .permission-module > p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.permission-module-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--green);
+    border-radius: 8px;
+    background: var(--surface-alt);
+    color: var(--ink);
+}
+
+.permission-module-warning-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--alert-bg);
+    color: var(--green-hover);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.permission-module-warning p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.role-permission-matrix .group-permission-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 16px;
+    margin-top: 18px;
+    border-top: 1px solid var(--row-line);
+}
+
+.role-permission-matrix .group-permission-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.45;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.role-permission-matrix .group-permission-option:hover {
+    border-color: var(--green);
+    background: var(--hover-bg);
+}
+
+.role-permission-matrix .group-permission-option input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin: 2px 0 0;
+    accent-color: var(--green);
+}
+
+.role-create-actions {
+    gap: 10px;
+    padding-top: 20px;
+    margin-top: 24px;
+}
+
+.role-create-form {
+    padding-bottom: 4px;
 }
 
 .gestion-form-grid {
@@ -880,6 +1038,10 @@ th {
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface-alt);
+}
+
+.group-role-permissions[hidden] {
+    display: none;
 }
 
 #matriz-permisos-rol[hidden] {
@@ -1358,6 +1520,39 @@ th {
 }
 
 @media (max-width: 600px) {
+    .role-permission-matrix {
+        padding: 14px;
+    }
+
+    .role-permission-matrix .permission-module-selector {
+        margin: 16px 0 20px;
+        padding-bottom: 18px;
+    }
+
+    .role-permission-matrix .permission-module {
+        padding: 14px;
+    }
+
+    .role-permission-matrix .group-permission-options {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        padding-top: 12px;
+        margin-top: 14px;
+    }
+
+    .role-create-actions {
+        gap: 8px;
+        padding-top: 18px;
+        margin-top: 20px;
+    }
+
+    .role-create-actions .btn-primary,
+    .role-create-actions .btn-secondary {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
     .gestion-role-counts {
         grid-template-columns: 1fr;
     }

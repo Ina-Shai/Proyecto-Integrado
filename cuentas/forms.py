@@ -1,12 +1,24 @@
+import re
+import unicodedata
+
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from .models import GrupoOrganizacional, RolSistema
 
-import re
+
+def roles_sistema_asignables():
+    return (
+        Group.objects.filter(
+            rol_sistema__activo=True,
+            rol_sistema__protegido=False,
+        )
+        .select_related("rol_sistema")
+        .order_by("rol_sistema__nombre")
+    )
 
 
 def usuarios_del_rol(rol, solo_activos=True):
@@ -82,6 +94,14 @@ class RolUsuarioChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
         if obj.name == "GESTOR_OP":
             return "GESTOR OPERATIVO"
+        rol_sistema = getattr(obj, "rol_sistema", None)
+        if rol_sistema and rol_sistema.codigo not in {
+            "ADMIN_SYS",
+            "OPERADOR",
+            "AUDITOR",
+            "CONSULTA",
+        }:
+            return rol_sistema.nombre
         return obj.name
 
 
@@ -107,9 +127,7 @@ class CrearUsuarioForm(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "Ej. maria.torres"}),
     )
     rol = RolUsuarioChoiceField(
-        queryset=Group.objects.filter(
-            name__in=("GESTOR_OP", "OPERADOR", "AUDITOR", "CONSULTA")
-        ).order_by("name"),
+        queryset=roles_sistema_asignables(),
         label="Rol",
         empty_label="Selecciona un rol",
     )
@@ -187,9 +205,7 @@ class EditarUsuarioForm(forms.Form):
         label="Correo electrónico",
     )
     rol = RolUsuarioChoiceField(
-        queryset=Group.objects.filter(
-            name__in=("GESTOR_OP", "OPERADOR", "AUDITOR", "CONSULTA")
-        ).order_by("name"),
+        queryset=roles_sistema_asignables(),
         label="Rol",
     )
     activo = forms.BooleanField(
@@ -205,13 +221,7 @@ class EditarUsuarioForm(forms.Form):
             or usuario.groups.filter(name="ADMIN_SYS").exists()
         ):
             rol_actual = usuario.groups.filter(
-                name__in=(
-                    "ADMIN_SYS",
-                    "GESTOR_OP",
-                    "OPERADOR",
-                    "AUDITOR",
-                    "CONSULTA",
-                )
+                rol_sistema__protegido=True
             ).first()
             self.fields["rol"].queryset = (
                 Group.objects.filter(pk=rol_actual.pk)
@@ -259,6 +269,47 @@ class EditarUsuarioForm(forms.Form):
                 "El correo electrónico ingresado ya se encuentra registrado en el sistema."
             )
         return correo
+
+
+class CrearRolSistemaForm(forms.Form):
+    nombre = forms.CharField(
+        max_length=100,
+        label="Nombre del rol",
+        widget=forms.TextInput(
+            attrs={"placeholder": "Ej. Coordinación de inventario"}
+        ),
+    )
+    descripcion = forms.CharField(
+        required=False,
+        label="Descripción",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    permisos = forms.ModelMultipleChoiceField(
+        queryset=Permission.objects.none(),
+        required=False,
+        label="Permisos del rol",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def clean_nombre(self):
+        nombre = self.cleaned_data["nombre"].strip()
+        if not nombre:
+            raise ValidationError("Ingresa un nombre para el rol.")
+        nombre_normalizado = unicodedata.normalize("NFKC", nombre).casefold()
+        nombres_existentes = RolSistema.objects.values_list("nombre", flat=True)
+        if any(
+            unicodedata.normalize("NFKC", existente).casefold()
+            == nombre_normalizado
+            for existente in nombres_existentes
+        ):
+            raise ValidationError("Ya existe un rol con ese nombre.")
+        return nombre
+
+    def clean_permisos(self):
+        permisos = self.cleaned_data["permisos"]
+        if not permisos:
+            raise ValidationError("Selecciona al menos un permiso para el rol.")
+        return permisos
 
 
 class CrearGrupoOrganizacionalForm(forms.ModelForm):

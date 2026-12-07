@@ -2,6 +2,7 @@ from django.urls import path
 from .views import (
     cambiar_estado_usuario_view,
     crear_grupo_view,
+    crear_rol_sistema_view,
     crear_usuario_view,
     editar_usuario_view,
     editar_grupo_view,
@@ -24,6 +25,11 @@ urlpatterns = [
         'administracion/usuarios/nuevo/',
         crear_usuario_view,
         name='crear_usuario',
+    ),
+    path(
+        'administracion/roles/nuevo/',
+        crear_rol_sistema_view,
+        name='crear_rol',
     ),
     path(
         'administracion/usuarios/<int:pk>/editar/',

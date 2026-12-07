@@ -36,7 +36,7 @@
             <a href="{% url 'alertas' %}" class="{% if request.resolver_match.url_name == 'alertas' %}active{% endif %}">⚠ &nbsp; Alertas de Vencimiento</a>
             {% endif %}
             {% if request.user|es_administrador %}
-            <a href="{% url 'gestion_roles' %}" class="{% if request.resolver_match.url_name in 'gestion_roles,crear_usuario,editar_usuario,cambiar_estado_usuario,restablecer_password_usuario,matriz_permisos,bitacora,grupos,crear_grupo,usuarios_por_rol_grupo,editar_grupo,miembros_grupo' %}active{% endif %}">⚙ &nbsp; Gestión de usuarios</a>
+            <a href="{% url 'gestion_roles' %}" class="{% if request.resolver_match.url_name in 'gestion_roles,crear_usuario,crear_rol,editar_usuario,cambiar_estado_usuario,restablecer_password_usuario,matriz_permisos,bitacora,grupos,crear_grupo,usuarios_por_rol_grupo,editar_grupo,miembros_grupo' %}active{% endif %}">⚙ &nbsp; Gestión de usuarios</a>
             {% endif %}
         </nav>
 
