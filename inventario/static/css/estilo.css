@@ -223,6 +223,7 @@ aside {
     display: block;
     width: 145px;
     height: 86px;
+    max-width: 100%;
     margin: 0 auto;
     object-fit: contain;
 }

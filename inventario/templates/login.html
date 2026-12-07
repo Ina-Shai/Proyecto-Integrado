@@ -12,6 +12,7 @@
     <title>Inicio de sesión · Riza tus Rizos</title>
 
     <link rel="icon" type="image/png" href="{% static 'css/img/1.png' %}">
+    <link rel="preload" as="image" href="{% static 'css/img/logo-botanico-sidebar.png' %}?v=botanico-logo-sidebar-v3-20261207">
 
     <style>
         :root {
@@ -67,12 +68,18 @@
 
         body[data-theme="emerald"] .brand {
             background: #00AC69; /* el tono verde del logo botánico */
+            transition: none;
+        }
+
+        body[data-theme="emerald"] .brand img {
+            background-color: #00AC69;
         }
 
         .brand img {
             display: block;
             width: 120px;
             height: auto;
+            max-width: 100%;
         }
 
         h1 {
@@ -432,7 +439,7 @@
                     aria-label="Cambiar tema"
                     data-logo-light="{% static 'css/img/2.png' %}"
                     data-logo-warm="{% static 'css/img/logo-calido.png' %}?v=warm-fit-v2-20261202"
-                    data-logo-emerald="{% static 'css/img/logo-botanico.png' %}?v=botanico-20261202"
+                    data-logo-emerald="{% static 'css/img/logo-botanico-sidebar.png' %}?v=botanico-logo-sidebar-v3-20261207"
                 >🌙 Modo oscuro</button>
 
     <main class="login-layout">
