@@ -286,6 +286,16 @@ nav a.active {
     line-height: 1.6;
 }
 
+.profile-email {
+    display: block;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+}
+
+#logout-form {
+    margin: 0;
+}
+
 /* Contenido principal */
 main {
     margin-left: 250px;
@@ -365,6 +375,22 @@ h1 {
     background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--line);
+}
+
+.logout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.logout-button svg {
+    flex: 0 0 auto;
+    display: block;
+    width: 16px;
+    height: 16px;
 }
 
 body:not([data-theme]) .btn-secondary:hover {
