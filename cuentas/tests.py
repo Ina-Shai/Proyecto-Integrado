@@ -1924,7 +1924,7 @@ class LoginTests(TestCase):
         self.assertEqual(self.client.session["_auth_user_id"], str(cuenta.usuario_id))
         self.assertEqual(cuenta.usuario.password.split("$", 1)[0], "bcrypt_sha256")
 
-    def test_sesion_inactiva_expira_despues_de_15_minutos(self):
+    def test_sesion_inactiva_expira_segun_minutos_configurados(self):
         cuenta = self.crear_cuenta()
         response = self.client.post(
             reverse("login"),
@@ -1933,12 +1933,12 @@ class LoginTests(TestCase):
 
         self.assertEqual(
             response.cookies[settings.SESSION_COOKIE_NAME]["max-age"],
-            15 * 60,
+            settings.SESSION_IDLE_MINUTES * 60,
         )
         sesion = Session.objects.get(session_key=self.client.session.session_key)
         self.assertAlmostEqual(
             (sesion.expire_date - timezone.now()).total_seconds(),
-            15 * 60,
+            settings.SESSION_IDLE_MINUTES * 60,
             delta=5,
         )
 

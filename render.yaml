@@ -1,0 +1,20 @@
+# Plano de despliegue para Render (Blueprint). La base de datos vive en Neon; aquí solo se declara el servicio web.
+services:
+  - type: web
+    name: riza-tus-rizos
+    runtime: python
+    plan: free            # cambiar a "starter" para que no se duerma por inactividad
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application
+    healthCheckPath: /login/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.0
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true   # Render crea una clave aleatoria y la guarda
+      - key: DATABASE_URL
+        sync: false           # se pega a mano en el panel de Render (no se sube a GitHub)
+      - key: SESSION_IDLE_MINUTES
+        value: "60"

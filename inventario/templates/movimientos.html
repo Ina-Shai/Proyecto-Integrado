@@ -45,7 +45,7 @@
     </style>
 
     <h1>Movimientos de Inventario</h1>
-    <p class="muted">Registro de entradas y salidas de productos.</p>
+    <p class="muted">Registro de entradas, salidas y traslados entre ubicaciones.</p>
 
     <div class="panel" style="margin-bottom: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -72,6 +72,7 @@
                     <select name="tipo" id="id_tipo" required style="width: 100%; padding: 8px;">
                         <option value="entrada" {% if tipo_movimiento == 'entrada' %}selected{% endif %}>Entrada (+)</option>
                         <option value="salida" {% if tipo_movimiento == 'salida' %}selected{% endif %}>Salida (-)</option>
+                        <option value="traslado" {% if tipo_movimiento == 'traslado' %}selected{% endif %}>Traslado entre ubicaciones</option>
                     </select>
                 </div>
 
@@ -120,6 +121,11 @@
                                 <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
                             {% endfor %}
                         </optgroup>
+                        <optgroup label="Motivo de traslado" data-tipo="traslado">
+                            {% for valor, etiqueta in motivos_traslado %}
+                                <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                            {% endfor %}
+                        </optgroup>
                         <optgroup label="Motivos de salida" data-tipo="salida">
                             {% for valor, etiqueta in motivos_salida %}
                                 <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
@@ -138,6 +144,35 @@
                         <small style="color: #b91c1c;">{{ error }}</small>
                     {% endfor %}
                 </div>
+
+                <div id="campo-origen">
+                    <label for="id_origen">Ubicación de origen</label><br>
+                    <select name="origen" id="id_origen" style="width: 100%; padding: 8px;">
+                        <option value="">Selecciona...</option>
+                        {% for u in ubicaciones %}
+                            <option value="{{ u.pk }}" {% if movimiento_form.origen.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    {% for error in movimiento_form.origen.errors %}<small style="color: #b91c1c;">{{ error }}</small>{% endfor %}
+                </div>
+
+                <div id="campo-destino">
+                    <label for="id_destino">Ubicación de destino</label><br>
+                    <select name="destino" id="id_destino" style="width: 100%; padding: 8px;">
+                        <option value="">Selecciona...</option>
+                        {% for u in ubicaciones %}
+                            <option value="{{ u.pk }}" {% if movimiento_form.destino.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    {% for error in movimiento_form.destino.errors %}<small style="color: #b91c1c;">{{ error }}</small>{% endfor %}
+                </div>
+            </div>
+
+            <div id="campo-sellado" style="margin-bottom: 12px;" hidden>
+                <label>
+                    <input type="checkbox" name="confirma_envase_sellado" id="id_confirma_sellado" value="on">
+                    Confirmo que el envase está sellado y sin uso (obligatorio al devolver producto a una ubicación de venta)
+                </label>
             </div>
 
             <div id="campo-observaciones-merma" style="margin-bottom: 12px;" {% if tipo_movimiento != 'salida' or movimiento_form.motivo.value != 'merma' %}hidden{% endif %}>
@@ -150,12 +185,12 @@
                     name="observaciones"
                     id="id_observaciones"
                     maxlength="300"
-                    value="{{ salida_form.observaciones.value|default:'' }}"
+                    value="{{ movimiento_form.observaciones.value|default:'' }}"
                     placeholder="Describe el motivo de la merma"
                     style="width: 100%; padding: 8px;"
                     {% if tipo_movimiento != 'salida' or movimiento_form.motivo.value != 'merma' %}disabled{% else %}required{% endif %}
                 >
-                {% for error in salida_form.observaciones.errors %}
+                {% for error in movimiento_form.observaciones.errors %}
                     <small style="color: #b91c1c;">{{ error }}</small>
                 {% endfor %}
             </div>
@@ -176,8 +211,24 @@
                     const formulario = document.getElementById("form-movimiento");
                     const botonGuardar = document.getElementById("btn-guardar-movimiento");
                     let envioEnCurso = false;
+                    const campoOrigen = document.getElementById("campo-origen");
+                    const campoDestino = document.getElementById("campo-destino");
+                    const campoSellado = document.getElementById("campo-sellado");
+                    const selOrigen = document.getElementById("id_origen");
+                    const selDestino = document.getElementById("id_destino");
+
+                    const actualizarUbicaciones = () => {
+                        const usaOrigen = tipo.value === "salida" || tipo.value === "traslado";
+                        const usaDestino = tipo.value === "entrada" || tipo.value === "traslado";
+                        campoOrigen.hidden = !usaOrigen;
+                        campoDestino.hidden = !usaDestino;
+                        selOrigen.disabled = !usaOrigen;
+                        selDestino.disabled = !usaDestino;
+                        campoSellado.hidden = tipo.value !== "traslado";
+                    };
 
                     const actualizar = () => {
+                        actualizarUbicaciones();
                         grupos.forEach((grupo) => {
                             const activo = grupo.dataset.tipo === tipo.value;
                             grupo.hidden = !activo;
@@ -389,64 +440,38 @@
         </form>
     </div>
 
-    <div class="panel" style="margin-bottom: 18px;">
-        <h2>Entradas</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Producto</th>
-                        <th>Lote</th>
-                        <th>Cantidad</th>
-                        <th>Motivo</th>
-                        <th>Fecha</th>
-                        <th>Observaciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for entrada in entradas %}
-                        <tr>
-                            <td>{{ entrada.producto.nombre }}</td>
-                            <td>{{ entrada.lote.identificador|default:"-" }}</td>
-                            <td>+{{ entrada.cantidad }}</td>
-                            <td>{{ entrada.get_motivo_display|default:"Sin especificar" }}</td>
-                            <td>{{ entrada.fecha|date:"d/m/Y H:i" }}</td>
-                            <td>{{ entrada.observaciones|default:"-" }}</td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="6" class="muted">Sin entradas registradas.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
     <div class="panel">
-        <h2>Salidas</h2>
+        <h2>Movimientos recientes</h2>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
+                        <th>Tipo</th>
                         <th>Producto</th>
                         <th>Lote</th>
                         <th>Cantidad</th>
+                        <th>Origen</th>
+                        <th>Destino</th>
                         <th>Motivo</th>
                         <th>Fecha</th>
                         <th>Observaciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for salida in salidas %}
+                    {% for m in movimientos_recientes %}
                         <tr>
-                            <td>{{ salida.producto.nombre }}</td>
-                            <td>{{ salida.lote.identificador|default:"-" }}</td>
-                            <td>-{{ salida.cantidad }}</td>
-                            <td>{{ salida.get_motivo_display|default:"Sin especificar" }}</td>
-                            <td>{{ salida.fecha|date:"d/m/Y H:i" }}</td>
-                            <td>{{ salida.observaciones|default:"-" }}</td>
+                            <td>{{ m.get_tipo_display }}</td>
+                            <td>{{ m.producto.nombre }}</td>
+                            <td>{{ m.lote.identificador }}</td>
+                            <td>{% if m.tipo == "entrada" %}+{% elif m.tipo == "salida" %}-{% endif %}{{ m.cantidad }}</td>
+                            <td>{{ m.origen.nombre|default:"-" }}</td>
+                            <td>{{ m.destino.nombre|default:"-" }}</td>
+                            <td>{{ m.get_motivo_display }}</td>
+                            <td>{{ m.fecha|date:"d/m/Y H:i" }}</td>
+                            <td>{{ m.observaciones|default:"-" }}</td>
                         </tr>
                     {% empty %}
-                        <tr><td colspan="6" class="muted">Sin salidas registradas.</td></tr>
+                        <tr><td colspan="9" class="muted">Sin movimientos registrados.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

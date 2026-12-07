@@ -25,10 +25,20 @@ load_dotenv()
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-czoc(i1rb+be82#ou*3jn)hx6tl3*#x#&=qzz7!3@@xa@x)3+i")
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").strip().lower() in {"1", "true", "yes", "on"}
+
+# La clave NO tiene valor de respaldo en producción: si falta, el sistema no arranca.
+# Solo en desarrollo (DEBUG=true) se usa una clave local que nunca debe usarse en producción.
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "clave-solo-para-desarrollo-local-no-usar-en-produccion"
+    else:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured(
+            "Falta la variable de entorno SECRET_KEY. Defínela en el archivo .env o en el servidor."
+        )
 LOGIN_ALLOW_UNPROVISIONED_SUPERUSER = DEBUG
 
 allowed_hosts_env = os.getenv("ALLOWED_HOSTS", "")
@@ -74,6 +84,7 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
+                'inventario.context_processors.sesion',
                 'django.contrib.messages.context_processors.messages',
             ],
         },
@@ -128,11 +139,23 @@ LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
-SESSION_COOKIE_AGE = 15 * 60
+# Inactividad máxima de la sesión en minutos (configurable por variable de entorno).
+SESSION_IDLE_MINUTES = int(os.getenv("SESSION_IDLE_MINUTES", "60"))
+SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG
+
+# Detrás del proxy de Render (u otro), la conexión llega por HTTP al sistema y el proxy avisa con esta
+# cabecera que el visitante usó HTTPS. Sin esto, el redireccionamiento a HTTPS entra en un bucle infinito.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Orígenes de confianza para formularios (CSRF). Se toman del dominio que asigna Render y, si hace falta,
+# de la variable CSRF_TRUSTED_ORIGINS (direcciones completas separadas por coma).
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+if os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    CSRF_TRUSTED_ORIGINS.append(f"https://{os.getenv('RENDER_EXTERNAL_HOSTNAME')}")
 
 
 # Internationalization

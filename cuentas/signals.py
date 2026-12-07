@@ -8,8 +8,11 @@ MODELOS_INVENTARIO = (
     "unidadmedida",
     "producto",
     "lote",
-    "entrada",
-    "salida",
+    "marca",
+    "sede",
+    "ubicacion",
+    "saldolote",
+    "movimiento",
 )
 
 PERMISOS_ROLES_BASE = {
@@ -20,13 +23,13 @@ PERMISOS_ROLES_BASE = {
     },
     "GESTOR_OP": {"inventario": MODELOS_INVENTARIO},
     "OPERADOR": {
-        "inventario": ("producto", "lote", "entrada", "salida"),
+        "inventario": ("producto", "lote", "marca", "movimiento"),
     },
     "AUDITOR": {
-        "inventario": ("producto", "lote", "entrada", "salida"),
+        "inventario": ("producto", "lote", "marca", "movimiento"),
     },
     "CONSULTA": {
-        "inventario": ("producto", "lote"),
+        "inventario": ("producto", "lote", "marca"),
     },
 }
 

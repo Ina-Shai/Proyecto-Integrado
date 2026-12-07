@@ -3,21 +3,75 @@ from datetime import date
 
 from django import forms
 
-from .models import Categoria, Entrada, Lote, Producto, Salida
+from .models import Categoria, Lote, Marca, Movimiento, Producto, Ubicacion, UnidadMedida
 
 FECHA_VENCIMIENTO_MIN = date(1901, 1, 1)
 FECHA_VENCIMIENTO_MAX = date(2099, 12, 31)
 MAX_EXISTENCIAS_LOTE = 999999
 
+
+class LoteNuevoForm(forms.Form):
+    """Alta de mercadería recibida: crea el lote y su entrada en una sola operación."""
+
+    submission_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
+    producto = forms.ModelChoiceField(
+        queryset=Producto.objects.none(), widget=forms.Select(attrs={'class': 'form-select'})
+    )
+    destino = forms.ModelChoiceField(
+        queryset=Ubicacion.objects.none(), label="Ubicación de destino",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    cantidad = forms.IntegerField(
+        min_value=1, max_value=MAX_EXISTENCIAS_LOTE, label="Cantidad recibida",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': MAX_EXISTENCIAS_LOTE}),
+    )
+    motivo = forms.ChoiceField(
+        choices=[(m.value, m.label) for m in Movimiento.MOTIVOS_ENTRADA if m != Movimiento.Motivo.AJUSTE_INVENTARIO],
+        initial=Movimiento.Motivo.COMPRA, widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    fecha_vencimiento = forms.DateField(
+        required=False, label="Vencimiento (si se conoce)",
+        widget=forms.DateInput(
+            format='%Y-%m-%d',
+            attrs={
+                'class': 'form-control', 'type': 'date',
+                'min': FECHA_VENCIMIENTO_MIN.isoformat(), 'max': FECHA_VENCIMIENTO_MAX.isoformat(),
+            },
+        ),
+    )
+    codigo_fabricante = forms.CharField(
+        required=False, max_length=100, label="Código del fabricante (opcional)",
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Tal como aparece en el envase'}),
+    )
+    costo_unitario = forms.DecimalField(
+        required=False, min_value=0, max_digits=12, decimal_places=2, label="Costo unitario (opcional)",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01'}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['producto'].queryset = Producto.objects.filter(esta_activo=True).order_by('nombre')
+        self.fields['destino'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
+
+    def clean_fecha_vencimiento(self):
+        fecha = self.cleaned_data.get('fecha_vencimiento')
+        if fecha is not None and (fecha < FECHA_VENCIMIENTO_MIN or fecha > FECHA_VENCIMIENTO_MAX):
+            raise forms.ValidationError(
+                f"Ingresa una fecha de vencimiento entre {FECHA_VENCIMIENTO_MIN.strftime('%d/%m/%Y')} "
+                f"y {FECHA_VENCIMIENTO_MAX.strftime('%d/%m/%Y')}."
+            )
+        return fecha
+
+
 class LotesForm(forms.ModelForm):
+    """Edición de datos del lote. Las cantidades no se editan aquí: cambian solo con movimientos."""
+
     class Meta:
         model = Lote
-        fields = ['producto', 'ubicacion', 'identificador', 'existencias', 'fecha_vencimiento']
+        fields = ['codigo_fabricante', 'fecha_vencimiento', 'costo_unitario']
         widgets = {
-            'producto': forms.Select(attrs={'class': 'form-select'}),
-            'ubicacion': forms.Select(attrs={'class': 'form-select'}),
-            'identificador': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. L-2026-001'}),
-            'existencias': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'codigo_fabricante': forms.TextInput(attrs={'class': 'form-control'}),
+            'costo_unitario': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01'}),
             'fecha_vencimiento': forms.DateInput(
                 format='%Y-%m-%d',
                 attrs={'class': 'form-control', 'type': 'date'},
@@ -26,15 +80,6 @@ class LotesForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['producto'].queryset = Producto.objects.filter(esta_activo=True).order_by('nombre')
-        self.fields['producto'].required = True
-        self.fields['ubicacion'].required = True
-        self.fields['identificador'].required = True
-        self.fields['existencias'].required = True
-        self.fields['existencias'].widget.attrs.update({
-            'min': 0,
-            'max': MAX_EXISTENCIAS_LOTE,
-        })
         self.fields['fecha_vencimiento'].required = False
         self.fields['fecha_vencimiento'].widget.attrs.update({
             'min': FECHA_VENCIMIENTO_MIN.isoformat(),
@@ -45,63 +90,67 @@ class LotesForm(forms.ModelForm):
         fecha = self.cleaned_data.get('fecha_vencimiento')
         if fecha is None:
             return fecha
-
         if fecha < FECHA_VENCIMIENTO_MIN or fecha > FECHA_VENCIMIENTO_MAX:
             raise forms.ValidationError(
                 f"Ingresa una fecha de vencimiento entre {FECHA_VENCIMIENTO_MIN.strftime('%d/%m/%Y')} "
                 f"y {FECHA_VENCIMIENTO_MAX.strftime('%d/%m/%Y')}."
             )
-
         return fecha
 
-    def clean_identificador(self):
-        identificador = (self.cleaned_data.get('identificador') or '').strip()
-        if not identificador:
-            raise forms.ValidationError("Debes ingresar un identificador de lote.")
-
-        query = Lote.objects.filter(identificador__iexact=identificador)
-        if self.instance and self.instance.pk:
-            query = query.exclude(pk=self.instance.pk)
-
-        if query.exists():
-            raise forms.ValidationError("Ya existe un lote registrado con este identificador.")
-
-        return identificador
-
-    def clean_existencias(self):
-        existencias = self.cleaned_data.get('existencias')
-        if existencias is not None and existencias > MAX_EXISTENCIAS_LOTE:
-            raise forms.ValidationError(
-                f"Ingresa una cantidad de existencias menor o igual a {MAX_EXISTENCIAS_LOTE}."
-            )
-        return existencias
 
 class ProductoForm(forms.ModelForm):
     class Meta:
         model = Producto
-        fields = ['codigo', 'nombre', 'categoria', 'unidad_medida', 'esta_activo']
+        fields = [
+            'nombre', 'marca', 'categoria', 'formato', 'contenido_neto', 'unidad_medida',
+            'precio_venta', 'stock_minimo', 'codigo_barras', 'esta_activo',
+        ]
         widgets = {
-            'codigo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. PROD-001'}),
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre del producto'}),
+            'marca': forms.Select(attrs={'class': 'form-select'}),
             'categoria': forms.Select(attrs={'class': 'form-select'}),
+            'formato': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Botella, pote, sachet'}),
+            'contenido_neto': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01'}),
             'unidad_medida': forms.Select(attrs={'class': 'form-select'}),
+            'precio_venta': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'stock_minimo': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'codigo_barras': forms.TextInput(attrs={'class': 'form-control'}),
             'esta_activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
-    def clean_codigo(self):
-        codigo = (self.cleaned_data.get('codigo') or '').strip()
-        if not codigo:
-            raise forms.ValidationError("Debes ingresar un código de producto.")
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['marca'].required = False
+        self.fields['codigo_barras'].required = False
+        self.fields['unidad_medida'].required = False
+        self.fields['unidad_medida'].queryset = UnidadMedida.objects.order_by('nombre')
+        # Una vez que el producto tiene movimientos, la marca no puede cambiar (el SKU ya la usa).
+        if self.instance.pk and self.instance.movimientos.exists():
+            self.fields['marca'].disabled = True
 
-        query = Producto.objects.filter(codigo__iexact=codigo)
+    def clean_codigo_barras(self):
+        valor = (self.cleaned_data.get('codigo_barras') or '').strip()
+        return valor or None
 
+
+class MarcaForm(forms.ModelForm):
+    class Meta:
+        model = Marca
+        fields = ['nombre']
+        widgets = {
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la marca', 'maxlength': 100}),
+        }
+
+    def clean_nombre(self):
+        nombre = (self.cleaned_data.get('nombre') or '').strip()
+        if not nombre:
+            raise forms.ValidationError("Debes ingresar un nombre para la marca.")
+        existentes = Marca.objects.filter(nombre__iexact=nombre)
         if self.instance and self.instance.pk:
-            query = query.exclude(pk=self.instance.pk)
-
-        if query.exists():
-            raise forms.ValidationError("Ya existe un producto registrado con este código.")
-
-        return codigo
+            existentes = existentes.exclude(pk=self.instance.pk)
+        if existentes.exists():
+            raise forms.ValidationError("Ya existe una marca con este nombre.")
+        return nombre
 
 
 class CategoriaForm(forms.ModelForm):
@@ -132,97 +181,42 @@ class CategoriaForm(forms.ModelForm):
         return nombre
 
 
-class EntradaForm(forms.ModelForm):
-    submission_key = forms.UUIDField(
-        widget=forms.HiddenInput,
-        initial=uuid.uuid4,
-    )
-    motivo = forms.ChoiceField(
-        choices=[("", "Selecciona un motivo..."), *Entrada.Motivo.choices],
-        widget=forms.Select(attrs={"class": "form-select", "id": "id_motivo_entrada"}),
-    )
+class MovimientoForm(forms.Form):
+    """Entrada, salida o traslado sobre un lote existente."""
 
-    class Meta:
-        model = Entrada
-        fields = ["producto", "lote", "cantidad", "motivo"]
-        widgets = {
-            "producto": forms.Select(attrs={"class": "form-select", "id": "id_producto"}),
-            "lote": forms.Select(attrs={"class": "form-select", "id": "id_lote"}),
-            "cantidad": forms.NumberInput(
-                attrs={"class": "form-control", "id": "id_cantidad", "min": 1}
-            ),
-        }
+    TIPOS = [("entrada", "Entrada (+)"), ("salida", "Salida (-)"), ("traslado", "Traslado")]
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["producto"].queryset = Producto.objects.filter(
-            esta_activo=True
-        ).order_by("nombre")
-        self.fields["lote"].queryset = Lote.objects.select_related("producto").order_by(
-            "producto__nombre", "identificador"
-        )
-        self.fields["producto"].required = True
-        self.fields["lote"].required = True
-        self.fields["cantidad"].required = True
-
-
-class SalidaForm(forms.ModelForm):
-    submission_key = forms.UUIDField(
-        widget=forms.HiddenInput,
-        initial=uuid.uuid4,
-    )
-    motivo = forms.ChoiceField(
-        choices=[("", "Selecciona un motivo..."), *Salida.Motivo.choices],
-        widget=forms.Select(attrs={"class": "form-select", "id": "id_motivo_salida"}),
-    )
-
-    class Meta:
-        model = Salida
-        fields = ["producto", "lote", "cantidad", "motivo", "observaciones"]
-        widgets = {
-            'producto': forms.Select(attrs={'class': 'form-select', 'id': 'id_producto'}),
-            'lote': forms.Select(attrs={'class': 'form-select', 'id': 'id_lote'}),
-            'cantidad': forms.NumberInput(attrs={'class': 'form-control', 'id': 'id_cantidad', 'min': 1}),
-            'observaciones': forms.TextInput(
-                attrs={
-                    'class': 'form-control',
-                    'id': 'id_observaciones',
-                    'maxlength': 300,
-                    'placeholder': 'Ej. Venta en salón, consumo interno... (máx. 300)',
-                }
-            ),
-        }
+    submission_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
+    tipo = forms.ChoiceField(choices=TIPOS)
+    producto = forms.ModelChoiceField(queryset=Producto.objects.none())
+    lote = forms.ModelChoiceField(queryset=Lote.objects.none())
+    cantidad = forms.IntegerField(min_value=1, max_value=MAX_EXISTENCIAS_LOTE)
+    motivo = forms.ChoiceField(choices=[("", "Selecciona un motivo..."), *Movimiento.Motivo.choices])
+    origen = forms.ModelChoiceField(queryset=Ubicacion.objects.none(), required=False)
+    destino = forms.ModelChoiceField(queryset=Ubicacion.objects.none(), required=False)
+    observaciones = forms.CharField(required=False, max_length=300)
+    confirma_envase_sellado = forms.BooleanField(required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['producto'].queryset = Producto.objects.filter(esta_activo=True).order_by('nombre')
         self.fields['lote'].queryset = Lote.objects.select_related('producto').order_by('producto__nombre', 'identificador')
-        self.fields['producto'].required = True
-        self.fields['lote'].required = True
-        self.fields['cantidad'].required = True
+        ubicaciones = Ubicacion.objects.filter(activa=True).select_related('sede')
+        self.fields['origen'].queryset = ubicaciones
+        self.fields['destino'].queryset = ubicaciones
 
     def clean_cantidad(self):
         cantidad = self.cleaned_data.get('cantidad')
         if cantidad is None or cantidad <= 0:
-            raise forms.ValidationError("La cantidad a retirar debe ser mayor que cero.")
+            raise forms.ValidationError("La cantidad debe ser mayor que cero.")
         return cantidad
 
     def clean(self):
-        cleaned_data = super().clean()
-        producto = cleaned_data.get('producto')
-        lote = cleaned_data.get('lote')
-        cantidad = cleaned_data.get('cantidad')
-
+        datos = super().clean()
+        producto, lote = datos.get('producto'), datos.get('lote')
         if producto and lote and lote.producto_id != producto.pk:
             self.add_error('lote', "El lote seleccionado no pertenece al producto elegido.")
-
-        if lote and cantidad is not None and cantidad > lote.existencias:
-            self.add_error('cantidad', f"Stock insuficiente en el lote (disponibles: {lote.existencias}).")
-
-        if producto and cantidad is not None and cantidad > producto.stock:
-            self.add_error('cantidad', f"Stock insuficiente del producto (disponibles: {producto.stock}).")
-
-        return cleaned_data
+        return datos
 
 
 class LoteChoiceField(forms.ModelChoiceField):
@@ -235,6 +229,7 @@ class MovimientoHistorialForm(forms.Form):
         ("", "Todos los movimientos"),
         ("entrada", "Entrada"),
         ("salida", "Salida"),
+        ("traslado", "Traslado"),
     )
 
     fecha_desde = forms.DateField(

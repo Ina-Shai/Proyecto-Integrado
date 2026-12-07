@@ -9,7 +9,9 @@
     <div class="panel" style="max-width: 640px;">
         <form method="POST">
             {% csrf_token %}
+            {% if form.instance.pk %}<p><strong>SKU:</strong> {{ form.instance.codigo }} <small class="muted">(generado automáticamente)</small></p>{% else %}<p class="muted">El SKU se genera automáticamente al guardar.</p>{% endif %}
             {{ form.as_p }}
+            {% if perms.inventario.add_marca %}<p><a href="{% url 'marca_create' %}?next={{ request.get_full_path|urlencode }}">+ Añadir marca</a></p>{% endif %}
 
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <a href="{% url 'producto_list' %}" class="btn-secondary">Cancelar</a>

@@ -4,17 +4,18 @@
 
 {% block content %}
 
-    {% if object or form.instance.pk %}
-    <h1>Editar Lote</h1>
-    <p>Modifica los datos del lote seleccionado.</p>
+    {% if es_alta %}
+        <h1>Registrar mercadería recibida</h1>
+        <p class="muted">Se crea el lote con su número automático y se suma la cantidad a la ubicación elegida.</p>
     {% else %}
-        <h1>Registrar Lote</h1>
-        <p>Completa los datos del lote en una vista cómoda para celular y PC.</p>
+        <h1>Editar lote {{ form.instance.identificador }}</h1>
+        <p class="muted">Solo se editan los datos del lote. Las cantidades cambian con entradas, salidas y traslados.</p>
     {% endif %}
 
     <div class="panel" style="max-width: 640px;">
     <form method="POST">
         {% csrf_token %}
+        {% if es_alta %}{{ form.submission_key }}{% endif %}
         {{ form.as_p }}
 
         {% if form.instance.pk and form.instance.fecha_vencimiento %}

@@ -70,26 +70,43 @@
                         <th>Producto</th>
                         <th>Categoría</th>
                         <th>Lote</th>
+                        <th>Origen</th>
+                        <th>Destino</th>
                         <th>Usuario Responsable</th>
                         <th>Motivo</th>
                         <th>Observaciones</th>
+                        {% if perms.inventario.add_movimiento %}<th>Corrección</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
                     {% for movimiento in page_obj %}
                         <tr>
-                            <td>{{ movimiento.tipo }}</td>
+                            <td>{{ movimiento.tipo_texto }}</td>
                             <td>{{ movimiento.fecha|date:"d/m/Y H:i:s" }}</td>
-                            <td>{% if movimiento.tipo == "Entrada" %}+{% else %}-{% endif %}{{ movimiento.cantidad }}</td>
+                            <td>{% if movimiento.tipo == "entrada" %}+{{ movimiento.cantidad }}{% elif movimiento.tipo == "salida" %}-{{ movimiento.cantidad }}{% else %}{{ movimiento.cantidad }}{% endif %}</td>
                             <td>{{ movimiento.producto_texto }}</td>
                             <td>{{ movimiento.categoria_texto|default:"-" }}</td>
                             <td>{{ movimiento.lote_texto|default:"-" }}</td>
+                            <td>{{ movimiento.origen_texto }}</td>
+                            <td>{{ movimiento.destino_texto }}</td>
                             <td>{{ movimiento.responsable_texto }}</td>
                             <td>{{ movimiento.motivo_texto }}</td>
                             <td>{{ movimiento.observaciones_texto|default:"-" }}</td>
+                            {% if perms.inventario.add_movimiento %}
+                            <td>
+                                {% if movimiento.corrige_a_id %}
+                                    <span class="muted">Corrige el n.º {{ movimiento.corrige_a_id }}</span>
+                                {% else %}
+                                    <form method="post" action="{% url 'corregir_movimiento' movimiento.movimiento_id %}" onsubmit="return confirm('¿Deshacer este movimiento registrando el contrario?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn-secondary">Corregir</button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                            {% endif %}
                         </tr>
                     {% empty %}
-                        <tr><td colspan="9" class="muted">No hay movimientos que coincidan con los filtros.</td></tr>
+                        <tr><td colspan="12" class="muted">No hay movimientos que coincidan con los filtros.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

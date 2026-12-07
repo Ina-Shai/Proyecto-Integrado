@@ -1,0 +1,21 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Nueva Marca · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <h1>Nueva Marca</h1>
+    <p class="muted">Ingresa el nombre de la marca. Su código de tres letras se genera automáticamente y sirve para el SKU de sus productos.</p>
+
+    <div class="panel" style="max-width: 640px;">
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            {{ form.as_p }}
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <a href="{{ next_url }}" class="btn-secondary">Cancelar</a>
+                <button type="submit" class="btn-primary">Guardar marca</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

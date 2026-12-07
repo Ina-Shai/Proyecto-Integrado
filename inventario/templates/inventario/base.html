@@ -29,7 +29,7 @@
             {% if perms.inventario.view_lote %}
             <a href="{% url 'lotes' %}" class="{% if request.resolver_match.url_name == 'lotes' %}active{% endif %}">❖ &nbsp; Lotes</a>
             {% endif %}
-            {% if perms.inventario.add_entrada or perms.inventario.add_salida %}
+            {% if perms.inventario.add_movimiento %}
             <a href="{% url 'movimientos' %}" class="{% if request.resolver_match.url_name in 'movimientos,historial_movimientos' %}active{% endif %}">⇄ &nbsp; Movimientos</a>
             {% endif %}
             {% if perms.inventario.view_lote %}
@@ -224,7 +224,7 @@
                 }
             });
 
-            const idleTimeout = 15 * 60 * 1000;
+            const idleTimeout = {{ session_idle_minutes|default:60 }} * 60 * 1000;
             const lastRequestKey = "riza-session-last-request";
             let lastRequestAt = Date.now();
             let idleTimer;

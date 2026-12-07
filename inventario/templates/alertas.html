@@ -37,9 +37,11 @@
                 style="flex: 2; min-width: 220px;"
             >
             <select name="estado" style="flex: 1; min-width: 180px; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
-                <option value="">Todos los estados</option>
+                <option value="">Alertas activas</option>
+                <option value="todos" {% if estado_filtro == "todos" %}selected{% endif %}>Todos los lotes con stock</option>
                 <option value="vencido" {% if estado_filtro == "vencido" %}selected{% endif %}>Vencidos</option>
                 <option value="hoy" {% if estado_filtro == "hoy" %}selected{% endif %}>Vence hoy</option>
+                <option value="un_mes" {% if estado_filtro == "un_mes" %}selected{% endif %}>Por vencer · dentro de 30 días</option>
                 <option value="tres_meses" {% if estado_filtro == "tres_meses" %}selected{% endif %}>Por vencer · dentro de 3 meses</option>
                 <option value="cinco_meses" {% if estado_filtro == "cinco_meses" %}selected{% endif %}>Por vencer · entre 3 y 5 meses</option>
                 <option value="vigente" {% if estado_filtro == "vigente" %}selected{% endif %}>Vigente · después de 5 meses</option>
@@ -64,6 +66,7 @@
                         <th>Días restantes</th>
                         <th>Unidades</th>
                         <th>Estado</th>
+                        {% if perms.inventario.add_movimiento %}<th>Acciones</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -101,7 +104,7 @@
                             <td>
                                 {% if lote.alerta_tipo == "vencido" %}
                                     <span class="badge-alerta badge-alerta--vencido">Vencido</span>
-                                {% elif lote.alerta_tipo == "hoy" or lote.alerta_tipo == "tres_meses" %}
+                                {% elif lote.alerta_tipo == "hoy" or lote.alerta_tipo == "un_mes" or lote.alerta_tipo == "tres_meses" %}
                                     <span class="badge-alerta badge-alerta--tres-meses">{{ lote.estado_etiqueta }}</span>
                                 {% elif lote.alerta_tipo == "cinco_meses" %}
                                     <span class="badge-alerta badge-alerta--cinco-meses">{{ lote.estado_etiqueta }}</span>
@@ -111,10 +114,18 @@
                                     <span class="badge-alerta badge-alerta--sin-fecha">{{ lote.estado_etiqueta }}</span>
                                 {% endif %}
                             </td>
+                            {% if perms.inventario.add_movimiento %}
+                            <td style="white-space: nowrap;">
+                                {% if lote.alerta_tipo != "vencido" and lote.alerta_tipo != "hoy" and lote.alerta_tipo != "sin_fecha" %}
+                                    <a href="{% url 'movimientos' %}?lote={{ lote.pk }}&tipo=traslado" class="btn-secondary">Evaluar traslado a Peluquería</a>
+                                {% endif %}
+                                <a href="{% url 'movimientos' %}?lote={{ lote.pk }}&tipo=salida" class="btn-secondary">Registrar merma</a>
+                            </td>
+                            {% endif %}
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="6" class="muted">
+                            <td colspan="7" class="muted">
                                 {% if query or estado_filtro %}
                                     No se encontraron alertas que coincidan con los filtros aplicados.
                                 {% else %}
@@ -128,7 +139,7 @@
         </div>
 
         <p class="muted" style="font-size: 13px; margin-top: 16px; margin-bottom: 14px;">
-            La fecha se compara con el día de hoy. Los lotes vencidos siguen visibles en el historial y se excluyen de las existencias disponibles.
+            La fecha se compara con el día de hoy. Un lote vencido, que vence hoy o sin fecha conocida no se puede vender. El sistema nunca registra una merma por sí solo: la decide una persona con los botones de la derecha.
         </p>
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 14px 0;">
@@ -142,7 +153,7 @@
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #e67e22; display: inline-block;"></span>
-                    Por vencer · Dentro de 3 meses
+                    Por vencer · Dentro de 30 días o 3 meses
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #eab308; display: inline-block;"></span>

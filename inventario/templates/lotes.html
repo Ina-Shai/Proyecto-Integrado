@@ -10,7 +10,7 @@
             <p class="muted">Control de lotes, existencias y fechas de vencimiento.</p>
     </div>
 
-     <a href="{% url 'lotes_create' %}" class="btn-primary">+ Nuevo Lote</a>
+     <a href="{% url 'lotes_create' %}" class="btn-primary">+ Registrar mercadería</a>
 
 </div>
     
@@ -62,7 +62,7 @@
                 type="text"
                 name="q"
                 value="{{ query }}"
-                placeholder="Buscar por identificador o producto..."
+                placeholder="Buscar por n.º de lote, código del fabricante o producto..."
             >
 
             <select name="estado" aria-label="Filtrar por estado de lote">
@@ -86,10 +86,12 @@
         <table>
             <thead>
                 <tr>
-                    <th>Identificador</th>
+                    <th>N.º de lote</th>
+                    <th>Código fabricante</th>
                     <th>Producto</th>
                     <th>Vencimiento</th>
                     <th>Existencias</th>
+                    <th>Ubicación</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                 </tr>
@@ -98,6 +100,7 @@
                 {% for lote in lotes %}
                     <tr>
                         <td>{{ lote.identificador }}</td>
+                        <td>{{ lote.codigo_fabricante|default:"-" }}</td>
                         <td>{{ lote.producto.nombre }}</td>
                         <td>
                             {% if lote.fecha_vencimiento %}
@@ -107,6 +110,7 @@
                             {% endif %}
                         </td>
                         <td>{{ lote.existencias }}</td>
+                        <td>{{ lote.ubicacion }}</td>
                         <td>
                             {% if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy %}
                                 <span class="badge-alerta badge-alerta--vencido">Vencido</span>

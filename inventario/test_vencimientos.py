@@ -1,13 +1,10 @@
 from datetime import date, timedelta
 
-from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
-from django.utils import timezone
 
-from cuentas.models import Cuenta
-from .models import Categoria, Lote, Producto, UnidadMedida
 from .servicios_vencimientos import clasificar_vencimiento
+from .testutils import crear_lote_con_stock, crear_producto, crear_usuario
 
 
 class VencimientoTests(SimpleTestCase):
@@ -29,14 +26,29 @@ class VencimientoTests(SimpleTestCase):
         )
         self.assertEqual(resultado["estado"], "Vence hoy")
 
+    def test_por_vencer_dentro_de_30_dias(self):
+        for dias in (1, 30):
+            resultado = clasificar_vencimiento(self.hoy + timedelta(days=dias), self.hoy)
+            self.assertEqual(resultado["estado"], "Por vencer · dentro de 30 días")
+
     def test_por_vencer_dentro_de_3_meses(self):
         resultado = clasificar_vencimiento(
-            self.hoy + timedelta(days=30),
+            self.hoy + timedelta(days=31),
             self.hoy,
         )
         self.assertEqual(
             resultado["estado"],
             "Por vencer · dentro de 3 meses",
+        )
+
+    def test_limite_5_meses_y_vigente(self):
+        self.assertEqual(
+            clasificar_vencimiento(self.hoy + timedelta(days=150), self.hoy)["estado"],
+            "Por vencer · entre 3 y 5 meses",
+        )
+        self.assertEqual(
+            clasificar_vencimiento(self.hoy + timedelta(days=151), self.hoy)["estado"],
+            "Vigente · después de 5 meses",
         )
 
     def test_limite_3_meses(self):
@@ -81,65 +93,53 @@ class VencimientoTests(SimpleTestCase):
 
 
 class AlertasViewTests(TestCase):
+    """RF13: avisos a 150, 90 y 30 días; un lote sin fecha es visible; solo importan lotes con stock."""
 
     def setUp(self):
-        email = "prueba@example.com"
-        usuario = get_user_model().objects.create_user(
-            username=email,
-            email=email,
-        )
-        Cuenta.objects.create(
-            usuario=usuario,
-            correo=email,
-            correo_verificado=True,
-        )
-        self.client.force_login(usuario)
+        self.usuario = crear_usuario("alertas")
+        self.client.force_login(self.usuario)
+        producto = crear_producto("Producto de alertas")
+        self.lotes = {
+            "vencido": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=-1),
+            "hoy": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=0),
+            "un_mes": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=20),
+            "tres_meses": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=80),
+            "cinco_meses": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=140),
+            "vigente": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=400),
+            "sin_fecha": crear_lote_con_stock(producto, 1, self.usuario, vence_en_dias=None),
+        }
 
-        categoria = Categoria.objects.create(nombre="Cuidado")
-        unidad = UnidadMedida.objects.create(
-            nombre="Unidad",
-            simbolo="ud",
-        )
-        producto = Producto.objects.create(
-            codigo="ALT-001",
-            nombre="Producto de prueba",
-            categoria=categoria,
-            unidad_medida=unidad,
-            stock=2,
-        )
-        hoy = timezone.localdate()
-        Lote.objects.create(
-            producto=producto,
-            identificador="ALT-VENCIDO",
-            existencias=1,
-            fecha_vencimiento=hoy - timedelta(days=1),
-        )
-        Lote.objects.create(
-            producto=producto,
-            identificador="ALT-3M",
-            existencias=1,
-            fecha_vencimiento=hoy + timedelta(days=30),
-        )
-        Lote.objects.create(
-            producto=producto,
-            identificador="ALT-5M",
-            existencias=1,
-            fecha_vencimiento=hoy + timedelta(days=120),
-        )
-        Lote.objects.create(
-            producto=producto,
-            identificador="ALT-VIGENTE",
-            existencias=1,
-            fecha_vencimiento=hoy + timedelta(days=180),
-        )
+    def ids(self, respuesta):
+        return {lote.identificador for lote in respuesta.context["lotes"]}
 
-    def test_pantalla_muestra_lotes_en_alerta_y_excluye_vigentes_lejanos(self):
-        response = self.client.get(reverse("alertas"))
+    def test_lista_por_defecto_muestra_alertas_y_lotes_sin_fecha_pero_no_los_vigentes(self):
+        ids = self.ids(self.client.get(reverse("alertas")))
+        for clave in ("vencido", "hoy", "un_mes", "tres_meses", "cinco_meses", "sin_fecha"):
+            self.assertIn(self.lotes[clave].identificador, ids, clave)
+        self.assertNotIn(self.lotes["vigente"].identificador, ids)
 
-        self.assertEqual(response.status_code, 200)
-        lotes = response.context["lotes"]
-        identificadores = [lote.identificador for lote in lotes]
-        self.assertIn("ALT-VENCIDO", identificadores)
-        self.assertIn("ALT-3M", identificadores)
-        self.assertIn("ALT-5M", identificadores)
-        self.assertNotIn("ALT-VIGENTE", identificadores)
+    def test_filtro_todos_incluye_los_vigentes(self):
+        ids = self.ids(self.client.get(reverse("alertas"), {"estado": "todos"}))
+        self.assertIn(self.lotes["vigente"].identificador, ids)
+
+    def test_los_lotes_sin_unidades_no_generan_alerta(self):
+        from .models import ubicacion_tienda
+        from .servicios import registrar_movimiento
+        lote = self.lotes["vencido"]
+        registrar_movimiento(
+            tipo="salida", producto=lote.producto, lote=lote, cantidad=1, responsable=self.usuario,
+            motivo="merma", origen=ubicacion_tienda(), observaciones="Vencido",
+        )
+        self.assertNotIn(lote.identificador, self.ids(self.client.get(reverse("alertas"))))
+
+    def test_el_resumen_cuenta_por_nivel(self):
+        resumen = self.client.get(reverse("alertas")).context["resumen"]
+        self.assertEqual(resumen, {"vencidos": 1, "vence_hoy": 1, "proximos": 3, "sin_fecha": 1})
+
+    def test_los_botones_de_accion_llevan_al_formulario_prellenado(self):
+        lote = self.lotes["un_mes"]
+        respuesta = self.client.get(reverse("movimientos"), {"lote": lote.pk, "tipo": "traslado"})
+        self.assertEqual(respuesta.status_code, 200)
+        formulario = respuesta.context["movimiento_form"]
+        self.assertEqual(formulario["lote"].value(), lote.pk)
+        self.assertEqual(respuesta.context["tipo_movimiento"], "traslado")
