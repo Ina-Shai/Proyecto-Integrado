@@ -41,7 +41,7 @@
                 <option value="">Todos los roles</option>
                 {% for rol in roles_filtro %}
                 <option value="{{ rol.pk }}" {% if rol_id == rol.pk|stringformat:"s" %}selected{% endif %}>
-                    {{ rol.nombre }}
+                    {{ rol.nombre_formateado }}
                 </option>
                 {% endfor %}
             </select>

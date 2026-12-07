@@ -16,7 +16,7 @@
     <div class="group-members-summary">
         <div class="group-members-stat">
             <span>Rol vinculado</span>
-            <strong>{% if grupo.rol %}{{ grupo.rol.nombre }}{% else %}Sin rol vinculado{% endif %}</strong>
+            <strong>{% if grupo.rol %}{{ grupo.rol.nombre_formateado }}{% else %}Sin rol vinculado{% endif %}</strong>
         </div>
         <div class="group-members-stat">
             <span>Usuarios activos</span>

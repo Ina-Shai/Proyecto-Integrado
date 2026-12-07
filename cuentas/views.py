@@ -45,6 +45,7 @@ from .models import (
     GrupoOrganizacional,
     IntentoInicioSesion,
     RolSistema,
+    formatear_nombre_rol,
 )
 from .auditoria import registrar_bitacora
 from .tokens import email_verification_token_generator
@@ -392,13 +393,6 @@ def logout_view(request):
 
 
 def _contexto_panel_gestion_usuarios(request):
-    etiquetas_roles = {
-        "ADMIN_SYS": "Administrador",
-        "GESTOR_OP": "Gestor Operativo",
-        "OPERADOR": "Operador",
-        "AUDITOR": "Auditor",
-        "CONSULTA": "Consulta",
-    }
     User = get_user_model()
     todos_usuarios = (
         User.objects
@@ -436,7 +430,7 @@ def _contexto_panel_gestion_usuarios(request):
     )
     nombres_roles = {rol.grupo_id: rol.nombre for rol in roles}
     etiquetas_roles_grupo = {
-        rol.grupo_id: etiquetas_roles.get(rol.codigo, rol.nombre)
+        rol.grupo_id: rol.nombre_formateado
         for rol in roles
     }
     roles_resumen = []
@@ -446,7 +440,7 @@ def _contexto_panel_gestion_usuarios(request):
             filtro_usuarios |= Q(is_superuser=True)
         roles_resumen.append(
             {
-                "nombre": etiquetas_roles.get(rol.codigo, rol.nombre),
+                "nombre": etiquetas_roles_grupo[rol.grupo_id],
                 "total": User.objects.filter(filtro_usuarios).distinct().count(),
             }
         )
@@ -694,15 +688,29 @@ def editar_usuario_view(request, pk):
                     correo_cambio = datos["correo"] != correo_anterior.strip().lower()
                     rol_anterior = ""
                     if rol_actual:
-                        rol_anterior = rol_actual.name
-                        if rol_actual.name.startswith("ROL_"):
-                            rol_anterior = rol_actual.rol_sistema.nombre
+                        rol_sistema_anterior = getattr(
+                            rol_actual,
+                            "rol_sistema",
+                            None,
+                        )
+                        rol_anterior = (
+                            rol_sistema_anterior.nombre_formateado
+                            if rol_sistema_anterior
+                            else formatear_nombre_rol(rol_actual.name)
+                        )
 
                     rol_nuevo = rol_anterior
                     if datos["rol"] is not None:
-                        rol_nuevo = datos["rol"].name
-                        if datos["rol"].name.startswith("ROL_"):
-                            rol_nuevo = datos["rol"].rol_sistema.nombre
+                        rol_sistema_nuevo = getattr(
+                            datos["rol"],
+                            "rol_sistema",
+                            None,
+                        )
+                        rol_nuevo = (
+                            rol_sistema_nuevo.nombre_formateado
+                            if rol_sistema_nuevo
+                            else formatear_nombre_rol(datos["rol"].name)
+                        )
                     estado_anterior = datos_iniciales["activo"]
 
                     usuario.first_name = datos["nombre"]
@@ -1153,7 +1161,7 @@ def crear_rol_sistema_view(request):
             else:
                 messages.success(
                     request,
-                    f"El rol {rol.nombre} se creó correctamente.",
+                    f"El rol {rol.nombre_formateado} se creó correctamente.",
                 )
                 return redirect("gestion_roles")
         messages.error(
@@ -1258,7 +1266,8 @@ def matriz_permisos_view(request, pk):
             )
             messages.success(
                 request,
-                f"Los permisos del rol {rol.nombre} se actualizaron y aplicaron "
+                f"Los permisos del rol {rol.nombre_formateado} "
+                "se actualizaron y aplicaron "
                 "a sus usuarios asignados.",
             )
             return redirect("matriz_permisos", pk=rol.pk)
@@ -1403,6 +1412,7 @@ def bitacora_view(request):
                 rol_seleccionado.grupo.name,
                 rol_seleccionado.codigo,
                 rol_seleccionado.nombre,
+                rol_seleccionado.nombre_formateado,
             )
             registros = registros.filter(
                 Q(entidad="Rol", entidad_id=str(rol_seleccionado.pk))
@@ -1446,14 +1456,15 @@ def bitacora_view(request):
         if registro.entidad == "Rol" and registro.entidad_id.isdigit()
     }
     roles_afectados = {
-        str(rol.pk): rol.nombre
+        str(rol.pk): rol.nombre_formateado
         for rol in RolSistema.objects.filter(pk__in=identificadores_roles)
     }
     nombres_roles = {}
     for rol in roles:
-        nombres_roles[rol.grupo.name] = rol.nombre
-        nombres_roles[rol.codigo] = rol.nombre
-        nombres_roles[rol.nombre] = rol.nombre
+        nombres_roles[rol.grupo.name] = rol.nombre_formateado
+        nombres_roles[rol.codigo] = rol.nombre_formateado
+        nombres_roles[rol.nombre] = rol.nombre_formateado
+        nombres_roles[rol.nombre_formateado] = rol.nombre_formateado
 
     for registro in registros_pagina:
         registro.accion_legible = nombres_acciones.get(

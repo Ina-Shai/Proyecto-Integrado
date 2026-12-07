@@ -731,6 +731,15 @@ class GrupoOrganizacionalTests(TestCase):
 
 
 class RolSistemaTests(TestCase):
+    def test_nombre_formateado_solo_cambia_la_presentacion(self):
+        nombre_original = "  cOOrdinación_de inventario "
+        rol = RolSistema(nombre=nombre_original)
+
+        self.assertEqual(
+            rol.nombre_formateado,
+            "Coordinación De Inventario",
+        )
+        self.assertEqual(rol.nombre, nombre_original)
     def test_roles_base_quedan_vinculados_a_grupos(self):
         codigos = set(RolSistema.objects.values_list("codigo", flat=True))
         self.assertEqual(
@@ -1157,11 +1166,12 @@ class CrearRolSistemaTests(TestCase):
 
         self.normal.groups.add(rol.grupo)
         gestion = self.client.get(reverse("gestion_roles"), {"grupo": rol.grupo_id})
-        self.assertContains(gestion, rol.nombre)
+        self.assertContains(gestion, rol.nombre_formateado)
+        self.assertNotContains(gestion, rol.nombre)
         resumen = next(
             item
             for item in gestion.context["roles_resumen"]
-            if item["nombre"] == rol.nombre
+            if item["nombre"] == rol.nombre_formateado
         )
         self.assertEqual(resumen["total"], 1)
 
@@ -1169,6 +1179,12 @@ class CrearRolSistemaTests(TestCase):
         self.assertIn(
             rol.grupo,
             crear_usuario.context["form"].fields["rol"].queryset,
+        )
+        self.assertEqual(
+            crear_usuario.context["form"].fields["rol"].label_from_instance(
+                rol.grupo
+            ),
+            rol.nombre_formateado,
         )
         editar_usuario = self.client.get(
             reverse("editar_usuario", args=(self.normal.pk,))
@@ -1434,7 +1450,7 @@ class GestionUsuariosTests(TestCase):
         ):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
-            self.assertContains(response, "GESTOR OPERATIVO")
+            self.assertContains(response, "Gestor Operativo")
 
         self.assertEqual(rol_gestor.name, "GESTOR_OP")
 

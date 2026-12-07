@@ -1,11 +1,11 @@
 {% extends "inventario/base.html" %}
 
-{% block title %}Permisos · {{ rol.nombre }}{% endblock %}
+{% block title %}Permisos · {{ rol.nombre_formateado }}{% endblock %}
 
 {% block content %}
 <section class="card">
     <h1>Matriz de permisos</h1>
-    <p class="muted">{{ rol.nombre }} · {{ rol.codigo }}</p>
+    <p class="muted">{{ rol.nombre_formateado }} · {{ rol.codigo }}</p>
 
     {% if es_rol_administrador %}
     <div class="alert-msg" style="margin-top:16px;">

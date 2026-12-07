@@ -82,7 +82,7 @@
                     <label for="{{ form.rol.id_for_label }}">{{ form.rol.label }}</label>
                     {% if rol_protegido %}
                         <select disabled>
-                            <option>{% if rol_actual %}{{ rol_actual.name }}{% else %}Administrador del Sistema{% endif %}</option>
+                            <option>{% if rol_actual and rol_actual.rol_sistema %}{{ rol_actual.rol_sistema.nombre_formateado }}{% else %}Administrador{% endif %}</option>
                         </select>
                         {% if rol_actual %}
                         <input type="hidden" name="rol" value="{{ rol_actual.pk }}">

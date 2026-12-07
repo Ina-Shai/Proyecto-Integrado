@@ -34,7 +34,7 @@
                 <tr>
                     <td>{{ grupo.codigo }}</td>
                     <td>{{ grupo.nombre }}</td>
-                    <td>{% if grupo.rol %}{{ grupo.rol.nombre }}{% else %}Sin rol vinculado{% endif %}</td>
+                    <td>{% if grupo.rol %}{{ grupo.rol.nombre_formateado }}{% else %}Sin rol vinculado{% endif %}</td>
                     <td>{{ grupo.cantidad_usuarios_activos }}</td>
                     <td>{{ grupo.cupo_maximo|default:"Sin límite" }}</td>
                     <td>{% if grupo.activo %}Activo{% else %}Inactivo{% endif %}</td>

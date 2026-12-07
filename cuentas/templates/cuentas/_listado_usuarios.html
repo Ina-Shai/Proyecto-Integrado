@@ -30,7 +30,7 @@
                         <option value="">Todos</option>
                         {% for grupo in grupos %}
                         <option value="{{ grupo.pk }}" {% if grupo_id == grupo.pk|stringformat:"s" %}selected{% endif %}>
-                            {{ grupo.rol_sistema.nombre }}
+                            {{ grupo.rol_sistema.nombre_formateado }}
                         </option>
                         {% endfor %}
                     </select>

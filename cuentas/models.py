@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import timedelta
 
 from django.conf import settings
@@ -6,6 +7,20 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
+
+
+NOMBRES_ROLES_FIJOS = {
+    "ADMIN_SYS": "Administrador",
+    "GESTOR_OP": "Gestor Operativo",
+    "OPERADOR": "Operador",
+    "AUDITOR": "Auditor",
+    "CONSULTA": "Consulta",
+}
+
+
+def formatear_nombre_rol(nombre):
+    normalizado = unicodedata.normalize("NFKC", nombre).replace("_", " ")
+    return " ".join(normalizado.split()).title()
 
 
 class Cuenta(models.Model):
@@ -98,8 +113,15 @@ class RolSistema(models.Model):
         verbose_name = "rol del sistema"
         verbose_name_plural = "roles del sistema"
 
+    @property
+    def nombre_formateado(self):
+        return NOMBRES_ROLES_FIJOS.get(
+            self.codigo,
+            formatear_nombre_rol(self.nombre),
+        )
+
     def __str__(self):
-        return f"{self.nombre} ({self.codigo})"
+        return f"{self.nombre_formateado} ({self.codigo})"
 
 
 class BitacoraQuerySet(models.QuerySet):

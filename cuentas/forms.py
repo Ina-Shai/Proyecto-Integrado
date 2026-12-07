@@ -7,7 +7,11 @@ from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
-from .models import GrupoOrganizacional, RolSistema
+from .models import (
+    GrupoOrganizacional,
+    RolSistema,
+    formatear_nombre_rol,
+)
 
 
 def roles_sistema_asignables():
@@ -92,17 +96,10 @@ USERNAME_REGEX = re.compile(r"^[A-Za-z0-9_.-]{4,25}$")
 
 class RolUsuarioChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
-        if obj.name == "GESTOR_OP":
-            return "GESTOR OPERATIVO"
         rol_sistema = getattr(obj, "rol_sistema", None)
-        if rol_sistema and rol_sistema.codigo not in {
-            "ADMIN_SYS",
-            "OPERADOR",
-            "AUDITOR",
-            "CONSULTA",
-        }:
-            return rol_sistema.nombre
-        return obj.name
+        if rol_sistema:
+            return rol_sistema.nombre_formateado
+        return formatear_nombre_rol(obj.name)
 
 
 class CrearUsuarioForm(forms.Form):
