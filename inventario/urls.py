@@ -3,6 +3,7 @@ from . import views
 from .views import (
     ProductoListView,
     ProductoCreateView,
+    CategoriaCreateView,
     ProductoUpdateView,
     ProductoDesactivarView,
     LotesCreateView,
@@ -14,6 +15,7 @@ urlpatterns = [
     path('inventario/', views.inventario_view, name='inventario'),
     path('productos/', ProductoListView.as_view(), name='producto_list'),
     path('productos/nuevo/', ProductoCreateView.as_view(), name='producto_create'),
+    path('categorias/nueva/', CategoriaCreateView.as_view(), name='categoria_create'),
     path('productos/<int:pk>/editar/', ProductoUpdateView.as_view(), name='producto_update'),
     path('productos/<int:pk>/desactivar/', ProductoDesactivarView.as_view(), name='producto_desactivar'),
     path('movimientos/', views.movimientos_view, name='movimientos'),

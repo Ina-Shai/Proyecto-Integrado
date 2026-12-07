@@ -11,7 +11,15 @@
             <p class="muted" style="margin: 4px 0 0 0;">Revisa el catálogo, existencias y estado de cada producto.</p>
         </div>
 
-        <a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            {% if puede_crear_categoria %}
+                <a
+                    href="{% url 'categoria_create' %}?next={{ request.get_full_path|urlencode }}"
+                    class="btn-primary"
+                >+ Nueva Categoría</a>
+            {% endif %}
+            <a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>
+        </div>
     </div>
 
     <div class="panel" style="margin-bottom: 16px;">
@@ -169,4 +177,5 @@
             </div>
         {% endif %}
     </div>
+
 {% endblock %}

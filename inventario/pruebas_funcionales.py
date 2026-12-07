@@ -143,6 +143,50 @@ class ProductosFuncionalesTests(BasePruebasFuncionales):
         self.assertTrue(Producto.objects.filter(pk=producto.pk).exists())
 
 
+class CategoriasFuncionalesTests(BasePruebasFuncionales):
+    def test_crea_categoria_y_conserva_filtros_del_listado(self):
+        self.crear_producto(codigo="RIZOS-CATEGORIA-001", nombre="Crema para rizos")
+        url = f"{reverse('producto_list')}?q=Crema&estado=sin_stock"
+
+        respuesta = self.client.post(
+            reverse("categoria_create"),
+            {"nombre": "Tratamientos", "next": url},
+        )
+
+        self.assertRedirects(respuesta, url, fetch_redirect_response=False)
+        self.assertEqual(Categoria.objects.filter(nombre="Tratamientos").count(), 1)
+        listado = self.client.get(url)
+        self.assertContains(listado, "Categoría creada exitosamente.")
+        self.assertContains(listado, "Tratamientos")
+        self.assertContains(listado, "Crema para rizos")
+        self.assertContains(listado, 'name="q"')
+
+        formulario_producto = self.client.get(reverse("producto_create"))
+        self.assertContains(formulario_producto, "Tratamientos")
+
+    def test_rechaza_categoria_vacia_y_muestra_mensaje_de_validacion(self):
+        respuesta = self.client.post(
+            reverse("categoria_create"),
+            {"nombre": "   ", "next": reverse("producto_list")},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("nombre", respuesta.context["form"].errors)
+        self.assertContains(respuesta, "No se pudo crear la categoría.")
+        self.assertEqual(Categoria.objects.count(), 1)
+
+    def test_rechaza_categoria_duplicada_sin_importar_mayusculas(self):
+        respuesta = self.client.post(
+            reverse("categoria_create"),
+            {"nombre": self.categoria.nombre.upper()},
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("nombre", respuesta.context["form"].errors)
+        self.assertContains(respuesta, "No se pudo crear la categoría.")
+        self.assertEqual(Categoria.objects.count(), 1)
+
+
 # 2. Existencias: consultar stock total, ubicaciones y estado del producto.
 class ExistenciasFuncionalesTests(BasePruebasFuncionales):
     def test_muestra_stock_total_y_desglose_por_ubicacion(self):

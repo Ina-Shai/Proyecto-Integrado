@@ -1,0 +1,21 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Nueva Categoría · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <h1>Nueva Categoría</h1>
+    <p class="muted">Ingresa el nombre de la categoría que quieres agregar al catálogo.</p>
+
+    <div class="panel" style="max-width: 640px;">
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            {{ form.as_p }}
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <a href="{{ next_url }}" class="btn-secondary">Cancelar</a>
+                <button type="submit" class="btn-primary">Guardar categoría</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

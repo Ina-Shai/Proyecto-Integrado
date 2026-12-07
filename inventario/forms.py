@@ -104,6 +104,34 @@ class ProductoForm(forms.ModelForm):
         return codigo
 
 
+class CategoriaForm(forms.ModelForm):
+    class Meta:
+        model = Categoria
+        fields = ['nombre']
+        widgets = {
+            'nombre': forms.TextInput(
+                attrs={
+                    'class': 'form-control',
+                    'placeholder': 'Nombre de la categoría',
+                    'maxlength': 100,
+                }
+            ),
+        }
+
+    def clean_nombre(self):
+        nombre = (self.cleaned_data.get('nombre') or '').strip()
+        if not nombre:
+            raise forms.ValidationError("Debes ingresar un nombre para la categoría.")
+
+        categorias_existentes = Categoria.objects.filter(nombre__iexact=nombre)
+        if self.instance and self.instance.pk:
+            categorias_existentes = categorias_existentes.exclude(pk=self.instance.pk)
+        if categorias_existentes.exists():
+            raise forms.ValidationError("Ya existe una categoría con este nombre.")
+
+        return nombre
+
+
 class EntradaForm(forms.ModelForm):
     submission_key = forms.UUIDField(
         widget=forms.HiddenInput,

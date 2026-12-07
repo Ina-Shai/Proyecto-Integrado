@@ -11,8 +11,16 @@ from django.http import HttpResponseBadRequest, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import ListView, CreateView, UpdateView, View
-from .forms import EntradaForm, MovimientoHistorialForm, ProductoForm, SalidaForm, LotesForm
+from .forms import (
+    CategoriaForm,
+    EntradaForm,
+    MovimientoHistorialForm,
+    ProductoForm,
+    SalidaForm,
+    LotesForm,
+)
 from .models import Categoria, Entrada, Lote, Producto, Salida
 from .servicios_vencimientos import clasificar_vencimiento
 
@@ -136,8 +144,51 @@ class ProductoListView(PermissionRequiredMixin, ListView):
             'estados_stock': Producto.Estado.choices,
             'filtros_query': parametros.urlencode(),
             'tiene_filtros': any([query, categoria_id, estado_stock, activo]),
+            'puede_crear_categoria': self.request.user.has_perm('inventario.add_categoria'),
         })
         return context
+
+
+class CategoriaCreateView(PermissionRequiredMixin, CreateView):
+    permission_required = "inventario.add_categoria"
+    raise_exception = True
+    form_class = CategoriaForm
+    template_name = 'inventario/categoria_form.html'
+
+    def get_return_url(self):
+        return_url = self.request.POST.get('next') or self.request.GET.get('next')
+        if return_url and url_has_allowed_host_and_scheme(
+            return_url,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return return_url
+        return reverse_lazy('producto_list')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['next_url'] = self.get_return_url()
+        return context
+
+    def get_success_url(self):
+        return self.get_return_url()
+
+    def form_valid(self, form):
+        try:
+            self.object = form.save()
+        except IntegrityError:
+            form.add_error('nombre', "Ya existe una categoría con este nombre.")
+            return self.form_invalid(form)
+
+        messages.success(self.request, "Categoría creada exitosamente.")
+        return redirect(self.get_success_url())
+
+    def form_invalid(self, form):
+        messages.error(
+            self.request,
+            "No se pudo crear la categoría. Revisa los errores indicados.",
+        )
+        return super().form_invalid(form)
 
 
 # 2. Registro de Productos
