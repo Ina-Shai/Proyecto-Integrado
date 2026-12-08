@@ -1,0 +1,5 @@
+Pruebas automáticas · 2026-12-08 · fase de documentación
+Comando: python manage.py test
+Resultado: Ran 204 tests in 71.157s — OK
+makemigrations --check: sin cambios pendientes
+Respaldo/restauración (pg_dump -Fc / pg_restore) probado: 100 productos, 7 movimientos, 2 lotes, 3 saldos, 1 usuario idénticos; stock calculado 17 = 8 + 9

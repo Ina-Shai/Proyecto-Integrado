@@ -1,0 +1,33 @@
+# Sistema + base de datos PostgreSQL local, para probar o usar sin internet.
+#   docker compose up --build
+# Abre http://localhost:8000. Los datos quedan en el volumen "datos_postgres".
+# Esta base es LOCAL y distinta de Neon; no toca la base de la nube.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: riza
+      POSTGRES_USER: riza
+      POSTGRES_PASSWORD: riza_local
+    volumes:
+      - datos_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U riza -d riza"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://riza:riza_local@db:5432/riza
+      DEBUG: "true"            # solo para uso local por http; en un servidor real debe ser false
+      SECRET_KEY: ${SECRET_KEY:-clave-local-docker-cambiar-en-servidor}
+    ports:
+      - "8000:8000"
+
+volumes:
+  datos_postgres:

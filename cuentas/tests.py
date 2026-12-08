@@ -2306,3 +2306,32 @@ class LoginTests(TestCase):
             {"email": "benjamin@example.com", "password": self.password},
         )
         self.assertEqual(response.status_code, 403)
+
+
+class CrearAdministradorComandoTests(TestCase):
+    def test_crea_cuenta_administradora_verificada(self):
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        with mock.patch("getpass.getpass", side_effect=["Clave-Segura-2026", "Clave-Segura-2026"]):
+            call_command("crear_administrador", "--correo", "Sandra@Ejemplo.cl", "--nombre", "Sandra", stdout=StringIO())
+        usuario = get_user_model().objects.get(email="sandra@ejemplo.cl")
+        self.assertTrue(usuario.check_password("Clave-Segura-2026"))
+        self.assertTrue(usuario.cuenta.correo_verificado)
+        self.assertTrue(usuario.groups.filter(name="ADMIN_SYS").exists())
+
+    def test_rechaza_clave_distinta_o_debil_y_correo_repetido(self):
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import CommandError, call_command
+
+        with mock.patch("getpass.getpass", side_effect=["Clave-Segura-2026", "otra"]):
+            with self.assertRaises(CommandError):
+                call_command("crear_administrador", "--correo", "a@ejemplo.cl", stdout=StringIO())
+        with mock.patch("getpass.getpass", side_effect=["1234", "1234"]):
+            with self.assertRaises(CommandError):
+                call_command("crear_administrador", "--correo", "a@ejemplo.cl", stdout=StringIO())
+        self.assertFalse(get_user_model().objects.filter(email="a@ejemplo.cl").exists())

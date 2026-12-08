@@ -1,0 +1,30 @@
+Ensayo de punta a punta — 2026-12-08
+01. [OK] Inicio de sesión — http://127.0.0.1:8766/
+02. [OK] Planilla: revisar sin guardar — Revisión sin errores (Plantilla carga inicial productos.xlsx) Productos nuevos: 99 Productos que ya existían (se omiten): 0 Lotes con su stock: 0 Todo se ve bien. Si qu
+03. [OK] Planilla: importar — cel (.xlsx, máximo 5 MB) 1. Revisar (no guarda) 2. Importar Carga terminada (Plantilla carga inicial productos.xlsx) Productos nuevos: 99 Productos que ya existían (se omiten): 0 Lotes con su stock: 0
+04. [OK] Listado de productos tras importar — listado con 25 filas en la página 1
+05. [OK] Planilla: reimportar no duplica — cel (.xlsx, máximo 5 MB) 1. Revisar (no guarda) 2. Importar Carga terminada (Plantilla carga inicial productos.xlsx) Productos nuevos: 0 Productos que ya existían (se omiten): 99 Lotes con su stock: 0
+06. [OK] Producto nuevo (1000 g → 1 kg, mayúsculas) — ETN-013 MASCARILLA DE ENSAYO TRATAMIENTO 1 kg (pote) 0 Agotado Ver ficha Editar
+07. [OK] Duplicado con otra escritura se rechaza — duplicado rechazado
+08. [OK] Registrar mercadería: lote nuevo (10 u. a Tienda, vence en 20 días) — Lote L-000001 registrado con 10 unidades.
+09. [OK] Registrar mercadería: mismo lote pregunta y suma — Se sumaron 5 unidades al lote L-000001 (ahora tiene 15).
+10. [OK] Registrar mercadería: otro lote (peluquería, vence en 200 días) — Lote L-000002 registrado con 6 unidades.
+11. [OK] Venta: salida de 4 unidades desde Tienda — Salida registrada (4 unidades) correctamente.
+12. [OK] Traslado: 3 unidades de Tienda a Peluquería — Traslado registrado (3 unidades) correctamente.
+13. [OK] Merma con observación obligatoria — Salida registrada (1 unidades) correctamente.
+14. [OK] Merma sin observación se rechaza — Falta completar:
+Escribe las observaciones de la merma.
+15. [OK] Movimientos recientes — 6 movimientos recientes; primera fila: Salida MASCARILLA DE ENSAYO L-000002 -1 Peluquería - Merma 08/12/2026 13:32 admin Envase roto en la bodega
+16. [OK] Inventario: stock correcto, también al buscar por lote — ETN-013 MASCARILLA DE ENSAYO TRATAMIENTO 1 kg (pote) 2 lotes vence 28/12/2026 16 Tienda: 8 · Peluquería: 8 Disponible
+17. [OK] Alertas de vencimiento (lote a 20 días) — lote por vencer visible en Alertas
+18. [OK] Panel principal — GESTIÓN INTERNA ⌂ Inicio ▣ Inventario ◇ Productos ❖ Lotes ⇄ Movimientos ⚠ Alertas de Vencimiento ▤ Reportes ⚙ Gestión de usuarios sandra@example.cl Cerrar sesión RIZA TUS RIZOS 🌙 Modo oscuro Panel Pri
+19. [OK] Reportes: catálogo, inventario y lotes en Excel y CSV — productos.xlsx:14640B, productos.csv:11916B, inventario.xlsx:11507B, inventario.csv:11193B, lotes.xlsx:5444B, lotes.csv:279B
+20. [OK] Corregir un movimiento (pantalla) — url http://127.0.0.1:8766/movimientos/historial/
+21. [OK] Casilla activar y desactivar — El producto MASCARILLA DE ENSAYO ha sido desactivado. / El producto MASCARILLA DE ENSAYO ha sido activado.
+22. [OK] Producto con historial no se puede eliminar — solo ofrece desactivar
+23. [OK] Producto sin historial se elimina — El producto PRODUCTO BORRABLE fue eliminado.
+24. [OK] Parámetros: cambiar plazos de aviso — Parámetros guardados. Las alertas ya usan los nuevos plazos.
+24. [OK] Corregir un movimiento (merma de 1 unidad): se registró la corrección n.º 6, peluquería pasó de 8 a 9 unidades, quedó un movimiento inverso con referencia al original, y un segundo intento avisa "Este movimiento ya fue corregido".
+
+Hallazgo del ensayo (corregido): al buscar en Inventario por código o número de lote, el stock de un producto con 2 o más lotes salía multiplicado (42 en lugar de 21), por una unión de tablas. Se reemplazó por una subconsulta y se agregó la prueba automática `StockNoSeDuplicaAlBuscarTests`. En la repetición del ensayo el stock es correcto con y sin búsqueda (16 = 8 tienda + 8 peluquería).
+Ensayo realizado en navegador (Chrome) sobre una base limpia; las capturas de cada paso están en esta carpeta.

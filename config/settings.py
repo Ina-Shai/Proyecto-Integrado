@@ -143,6 +143,8 @@ LOGOUT_REDIRECT_URL = 'login'
 # Inactividad máxima de la sesión en minutos (configurable por variable de entorno).
 SESSION_IDLE_MINUTES = int(os.getenv("SESSION_IDLE_MINUTES", "60"))
 SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
+# Las cuentas de administración se cierran antes por inactividad (por defecto 15 minutos).
+ADMIN_IDLE_MINUTES = int(os.getenv("ADMIN_IDLE_MINUTES", "15"))
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

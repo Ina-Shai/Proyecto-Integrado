@@ -1827,3 +1827,6 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
     .tabla-tarjetas td[data-label="Acciones"]::before { flex: none; }
     .tabla-tarjetas td[data-label="Acciones"] > div { justify-content: flex-start; }
 }
+
+/* Enlaces dentro de textos de ayuda: mismo verde de la marca, no el azul del navegador */
+.muted a, small a, .aviso-campo a:not(.btn-primary):not(.btn-secondary) { color: #00875a; font-weight: 600; }

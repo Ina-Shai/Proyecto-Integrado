@@ -1,0 +1,258 @@
+Found 85 test(s).
+Creating test database for alias 'default'...
+System check identified no issues (0 silenced).
+/home/claude/venv2/lib/python3.13/site-packages/django/core/handlers/base.py:63: UserWarning: No directory at: /home/claude/code2/Proyecto-Integrado-main/staticfiles/
+  mw_instance = middleware(adapted_handler)
+..EF.E....................................................No se pudo enviar la verificación para la cuenta 57.
+Traceback (most recent call last):
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/email_verification.py", line 29, in enviar_correo
+    enviados = send_mail(
+        "Verifica tu correo electrónico",
+    ...<8 lines>...
+        fail_silently=False,
+    )
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1169, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1173, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1234, in _execute_mock_call
+    raise effect
+smtplib.SMTPAuthenticationError: (535, b'Authentication failed')
+...........................
+======================================================================
+ERROR: test_bitacora_filtra_por_usuario_afectado_y_rol_actual_o_historico (cuentas.tests.BitacoraTests.test_bitacora_filtra_por_usuario_afectado_y_rol_actual_o_historico)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: character varying = integer
+LINE 1: ..." = 'Usuario' AND "cuentas_bitacora"."entidad_id" IN (SELECT...
+                                                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/tests.py", line 186, in test_bitacora_filtra_por_usuario_afectado_y_rol_actual_o_historico
+    response_por_rol = self.client.get(
+        reverse("bitacora"),
+        {"rol": str(rol_auditor.pk)},
+    )
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 1128, in get
+    response = super().get(
+        path,
+    ...<4 lines>...
+        **extra,
+    )
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 475, in get
+    return self.generic(
+           ~~~~~~~~~~~~^
+        "GET",
+        ^^^^^^
+    ...<4 lines>...
+        **extra,
+        ^^^^^^^^
+    )
+    ^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ~~~~~~~~~~~~^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/views/decorators/http.py", line 63, in inner
+    return func(request, *args, **kwargs)
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/views.py", line 1430, in bitacora_view
+    page_obj = Paginator(registros, 25).get_page(request.GET.get("page"))
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 161, in get_page
+    number = self.validate_number(number)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 153, in validate_number
+    return self._validate_number(number, self.num_pages)
+                                         ^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/utils/functional.py", line 47, in __get__
+    res = instance.__dict__[self.name] = self.func(instance)
+                                         ~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 188, in num_pages
+    if self.count == 0 and not self.allow_empty_first_page:
+       ^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/utils/functional.py", line 47, in __get__
+    res = instance.__dict__[self.name] = self.func(instance)
+                                         ~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 182, in count
+    return c()
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/query.py", line 693, in count
+    return self.query.get_count(using=self.db)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/query.py", line 656, in get_count
+    return obj.get_aggregation(using, {"__count": Count("*")})["__count"]
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/query.py", line 638, in get_aggregation
+    result = compiler.execute_sql(SINGLE)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/compiler.py", line 1643, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/utils.py", line 94, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.ProgrammingError: operator does not exist: character varying = integer
+LINE 1: ..." = 'Usuario' AND "cuentas_bitacora"."entidad_id" IN (SELECT...
+                                                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+ERROR: test_crea_rol_con_permisos_existentes_y_lo_hace_asignable (cuentas.tests.CrearRolSistemaTests.test_crea_rol_con_permisos_existentes_y_lo_hace_asignable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedFunction: operator does not exist: character varying = integer
+LINE 1: ..." = 'Usuario' AND "cuentas_bitacora"."entidad_id" IN (SELECT...
+                                                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/tests.py", line 1161, in test_crea_rol_con_permisos_existentes_y_lo_hace_asignable
+    bitacora_filtrada = self.client.get(
+        reverse("bitacora"),
+        {"rol": rol.pk},
+    )
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 1128, in get
+    response = super().get(
+        path,
+    ...<4 lines>...
+        **extra,
+    )
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 475, in get
+    return self.generic(
+           ~~~~~~~~~~~~^
+        "GET",
+        ^^^^^^
+    ...<4 lines>...
+        **extra,
+        ^^^^^^^^
+    )
+    ^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 671, in generic
+    return self.request(**r)
+           ~~~~~~~~~~~~^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 1091, in request
+    self.check_exception(response)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/test/client.py", line 805, in check_exception
+    raise exc_value
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/handlers/exception.py", line 56, in inner
+    response = get_response(request)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/handlers/base.py", line 199, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/contrib/auth/decorators.py", line 60, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/views/decorators/http.py", line 63, in inner
+    return func(request, *args, **kwargs)
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/views.py", line 1430, in bitacora_view
+    page_obj = Paginator(registros, 25).get_page(request.GET.get("page"))
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 161, in get_page
+    number = self.validate_number(number)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 153, in validate_number
+    return self._validate_number(number, self.num_pages)
+                                         ^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/utils/functional.py", line 47, in __get__
+    res = instance.__dict__[self.name] = self.func(instance)
+                                         ~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 188, in num_pages
+    if self.count == 0 and not self.allow_empty_first_page:
+       ^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/utils/functional.py", line 47, in __get__
+    res = instance.__dict__[self.name] = self.func(instance)
+                                         ~~~~~~~~~^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/core/paginator.py", line 182, in count
+    return c()
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/query.py", line 693, in count
+    return self.query.get_count(using=self.db)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/query.py", line 656, in get_count
+    return obj.get_aggregation(using, {"__count": Count("*")})["__count"]
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/query.py", line 638, in get_aggregation
+    result = compiler.execute_sql(SINGLE)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/models/sql/compiler.py", line 1643, in execute_sql
+    cursor.execute(sql, params)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 79, in execute
+    return self._execute_with_wrappers(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        sql, params, many=False, executor=self._execute
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 92, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 100, in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/utils.py", line 94, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/home/claude/venv2/lib/python3.13/site-packages/django/db/backends/utils.py", line 105, in _execute
+    return self.cursor.execute(sql, params)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/claude/venv2/lib/python3.13/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+django.db.utils.ProgrammingError: operator does not exist: character varying = integer
+LINE 1: ..." = 'Usuario' AND "cuentas_bitacora"."entidad_id" IN (SELECT...
+                                                             ^
+HINT:  No operator matches the given name and argument types. You might need to add explicit type casts.
+
+======================================================================
+FAIL: test_bitacora_muestra_resumen_legible_de_quien_y_que_cambio (cuentas.tests.BitacoraTests.test_bitacora_muestra_resumen_legible_de_quien_y_que_cambio)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/code2/Proyecto-Integrado-main/cuentas/tests.py", line 224, in test_bitacora_muestra_resumen_legible_de_quien_y_que_cambio
+    self.assertContains(
+    ~~~~~~~~~~~~~~~~~~~^
+        response,
+        ^^^^^^^^^
+        "Rol: Operador / Analista Funcional → Auditor / Control Interno",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: False is not true : Couldn't find 'Rol: Operador / Analista Funcional → Auditor / Control Interno' in the following response
+b'\n<!doctype html>\n<html lang="es">\n<head>\n    <meta charset="utf-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1">\n    <title>Bit\xc3\xa1cora de auditor\xc3\xada \xc2\xb7 Riza tus Rizos</title>\n\n    <link rel="icon" type="image/png" href="/static/css/img/1.png">\n\n    <link rel="stylesheet" href="/static/css/estilo.css?v=botanico-sidebar-logo-unified-20261207">\n</head>\n<body>\n\n    <aside id="sidebar" aria-label="Men\xc3\xba principal">\n        <div class="brand">\n            <img src="/static/css/img/2.png" alt=" Riza tus Rizos">\n            <small>Gesti\xc3\xb3n Interna</small>\n        </div>\n\n        <nav>\n            <a href="/inicio/" class="">\xe2\x8c\x82 &nbsp; Inicio</a>\n            \n            <a href="/inventario/" class="">\xe2\x96\xa3 &nbsp; Inventario</a>\n            \n            \n            <a href="/productos/" class="">\xe2\x97\x87 &nbsp; Productos</a>\n            \n            \n            <a href="/lotes/" class="">\xe2\x9d\x96 &nbsp; Lotes</a>\n            \n            \n            <a href="/movimientos/" class="">\xe2\x87\x84 &nbsp; Movimientos</a>\n            \n            \n            <a href="/alertas/" class="">\xe2\x9a\xa0 &nbsp; Alertas de Vencimiento</a>\n            \n            \n            <a href="/administracion/roles/" class="active">\xe2\x9a\x99 &nbsp; Gesti\xc3\xb3n de usuarios</a>\n            \n        </nav>\n\n        <div class="profile">\n            <strong class="profile-email">admin_auditoria@example.com</strong>\n            <form id="logout-form" method="post" action="/logout/">\n                <input type="hidden" name="csrfmiddlewaretoken" value="3jt4j6gAKGar153ZpeCysp2zrMZEESA4g2MHLallMcvnvXRJmXMPxKdwEX4d7Tdo">\n                <button class="btn-secondary logout-button" type="submit">\n                    <svg\n                        viewBox="0 0 24 24"\n                        aria-hidden="true"\n                        fill="none"\n                        stroke="currentColor"\n                        stroke-width="1.8"\n                        stroke-linecap="round"\n                        stroke-linejoin="round"\n                    >\n                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />\n                        <path d="M16 17l5-5-5-5" />\n                        <path d="M21 12H9" />\n                    </svg>\n                    <span>Cerrar sesi\xc3\xb3n</span>\n                </button>\n            </form>\n        </div>\n\n    </aside>\n\n    <div\n        id="sidebar-backdrop"\n        class="sidebar-backdrop"\n        aria-hidden="true"\n        hidden\n    ></div>\n\n    <main>\n        <header>\n            <div style="display: flex; align-items: center; gap: 12px;">\n                <button\n                    id="mobile-menu-toggle"\n                    class="mobile-menu-btn"\n                    type="button"\n                    aria-label="Abrir men\xc3\xba"\n                    aria-controls="sidebar"\n                    aria-expanded="false"\n                >\xe2\x98\xb0</button>\n                <span class="muted" style="font-size: 12px; text-transform: uppercase;"> Riza tus Rizos</span>\n            </div>\n           <div style="display: flex; align-items: center; gap: 10px;">\n                \n                <button\n                    id="theme-toggle"\n                    class="btn-secondary"\n                    type="button"\n                    aria-label="Cambiar tema"\n                    data-logo-light="/static/css/img/2.png"\n                    data-logo-warm="/static/css/img/logo-calido.png?v=warm-fit-v2-20261202"\n                    data-logo-emerald="/static/css/img/logo-botanico-sidebar.png?v=botanico-logo-sidebar-v3-20261207"\n                >\xf0\x9f\x8c\x99 Modo oscuro</button>\n            </div>\n        </header>\n\n       \n\n        \n<section class="card">\n    <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">\n        <div>\n            <h1>Bit\xc3\xa1cora de auditor\xc3\xada</h1>\n            <p class="muted">Historial de acciones realizadas en usuarios, permisos y grupos.</p>\n        </div>\n        <a href="/administracion/roles/" class="btn-secondary">Gesti\xc3\xb3n de usuarios</a>\n    </div>\n\n    <form method="get" class="bitacora-filters" style="margin-top:18px;">\n        <div>\n            <label for="accion">Acci\xc3\xb3n</label>\n            <select id="accion" name="accion">\n                <option value="">Todas las acciones</option>\n                \n                <option value="crear_usuario" >\n                    Crear usuario\n                </option>\n                \n                <option value="editar_usuario" >\n                    Editar usuario\n                </option>\n                \n                <option value="crear_rol" >\n                    Crear rol\n                </option>\n                \n                <option value="crear_grupo" >\n                    Crear grupo\n                </option>\n                \n                <option value="activar_usuario" >\n                    Activar usuario\n                </option>\n                \n                <option value="desactivar_usuario" >\n                    Desactivar usuario\n                </option>\n                \n                <option value="restablecer_contrasena" >\n                    Restablecer contrase\xc3\xb1a\n                </option>\n                \n                <option value="actualizar_permisos_rol" >\n                    Actualizar permisos de rol\n                </option>\n                \n                <option value="editar_grupo" >\n                    Editar grupo\n                </option>\n                \n                <option value="asignar_grupo" >\n                    Asignar usuario a grupo\n                </option>\n                \n                <option value="desvincular_grupo" >\n                    Quitar usuario de grupo\n                </option>\n                \n            </select>\n        </div>\n        <div>\n            <label for="usuario">Usuario afectado</label>\n            <select id="usuario" name="usuario">\n                <option value="">Todos los usuarios</option>\n                \n                <option value="8" >\n                    admin_auditoria (@admin_auditoria)\n                </option>\n                \n                <option value="9" >\n                    normal_auditoria (@normal_auditoria)\n                </option>\n                \n            </select>\n        </div>\n        <div>\n            <label for="rol">Rol del usuario</label>\n            <select id="rol" name="rol">\n                <option value="">Todos los roles</option>\n                \n                <option value="1" >\n                    Administrador\n                </option>\n                \n                <option value="4" >\n                    Auditor\n                </option>\n                \n                <option value="2" >\n                    Gestor Operativo\n                </option>\n                \n                <option value="3" >\n                    Operador\n                </option>\n                \n                <option value="5" >\n                    Consulta\n                </option>\n                \n            </select>\n        </div>\n        <div class="bitacora-filter-actions">\n            <button type="submit" class="btn-primary">Filtrar</button>\n            <a href="/administracion/bitacora/" class="btn-secondary">Limpiar</a>\n        </div>\n    </form>\n</section>\n\n<section class="card" style="margin-top:18px;">\n    <div class="table-wrap">\n        <table class="bitacora-table">\n            <thead>\n                <tr>\n                    <th>Fecha</th>\n                    <th>Responsable</th>\n                    <th>Acci\xc3\xb3n</th>\n                    <th>Usuario afectado</th>\n                    <th>Elemento afectado</th>\n                    <th>Cambios</th>\n                </tr>\n            </thead>\n            <tbody>\n                \n                <tr>\n                    <td>07/12/2026 15:13:00</td>\n                    <td>admin_auditoria</td>\n                    <td>Editar usuario</td>\n                    <td>normal_auditoria</td>\n                    <td>Cuenta de usuario</td>\n                    <td>\n                        <details class="bitacora-change-details">\n                            <summary>Ver resumen</summary>\n                            <div class="bitacora-change-summary">\n                                <p><strong>Acci\xc3\xb3n:</strong> Editar usuario</p>\n                                <p><strong>Responsable:</strong> admin_auditoria</p>\n                                <p><strong>Usuario afectado:</strong> normal_auditoria</p>\n                                <strong>Cambios realizados</strong>\n                                <ul>\n                                    \n                                    <li>Rol: Operador \xe2\x86\x92 Auditor</li>\n                                    \n                                    <li>Estado: Activo \xe2\x86\x92 Inactivo</li>\n                                    \n                                </ul>\n                            </div>\n                        </details>\n                    </td>\n                </tr>\n                \n            </tbody>\n        </table>\n    </div>\n\n    \n</section>\n\n    </main>\n\n    <script>\n\n        const themeKey = "riza-theme";\n            const themeToggle = document.getElementById("theme-toggle");\n\n            const themes = ["light", "dark", "warm", "emerald"];\n            const themeLabels = {\n                light: "\xf0\x9f\x8c\x99 Modo oscuro",\n                dark: "\xf0\x9f\x94\xa5 Modo c\xc3\xa1lido",\n                warm: "\xf0\x9f\x8d\x83 Modo Bot\xc3\xa1nico",\n                emerald: "\xe2\x98\x80\xef\xb8\x8f Modo claro"\n            };\n\n            const applyTheme = (theme) => {\n                const safeTheme = themes.includes(theme) ? theme : "light";\n                const brandLogo = document.querySelector(".brand img");\n                if (safeTheme === "light") {\n                    document.body.removeAttribute("data-theme");\n                } else {\n                    document.body.setAttribute("data-theme", safeTheme);\n                }\n                if (themeToggle) {\n                    themeToggle.textContent = themeLabels[safeTheme];\n                    themeToggle.setAttribute("aria-pressed", String(safeTheme !== "light"));\n                }\n                if (brandLogo && themeToggle) {\n                    const themeLogos = {\n                        warm: themeToggle.dataset.logoWarm,\n                        emerald: themeToggle.dataset.logoEmerald\n                    };\n                    brandLogo.src = themeLogos[safeTheme] || themeToggle.dataset.logoLight;\n                }\n            };\n\n            const savedTheme = localStorage.getItem(themeKey) || "light";\n            applyTheme(savedTheme);\n\n            if (themeToggle) {\n                themeToggle.addEventListener("click", () => {\n                    const currentTheme = themes.includes(document.body.getAttribute("data-theme"))\n                        ? document.body.getAttribute("data-theme")\n                        : "light";\n                    const nextTheme = themes[(themes.indexOf(currentTheme) + 1) % themes.length];\n                    localStorage.setItem(themeKey, nextTheme);\n                    applyTheme(nextTheme);\n                });\n            }\n\n        (() => {\n            const sidebar = document.getElementById("sidebar");\n            const menuToggle = document.getElementById("mobile-menu-toggle");\n            const backdrop = document.getElementById("sidebar-backdrop");\n            const logoutForm = document.getElementById("logout-form");\n            const mobileViewport = window.matchMedia("(max-width: 900px)");\n\n            const closeMenu = (restoreFocus = false) => {\n                sidebar.classList.remove("open");\n                backdrop.hidden = true;\n                menuToggle.setAttribute("aria-expanded", "false");\n                menuToggle.setAttribute("aria-label", "Abrir men\xc3\xba");\n                if (restoreFocus) {\n                    menuToggle.focus();\n                }\n            };\n\n            const openMenu = () => {\n                if (!mobileViewport.matches) {\n                    return;\n                }\n                sidebar.classList.add("open");\n                backdrop.hidden = false;\n                menuToggle.setAttribute("aria-expanded", "true");\n                menuToggle.setAttribute("aria-label", "Cerrar men\xc3\xba");\n                const firstLink = sidebar.querySelector("nav a");\n                if (firstLink) {\n                    firstLink.focus();\n                }\n            };\n\n            menuToggle.addEventListener("click", () => {\n                if (sidebar.classList.contains("open")) {\n                    closeMenu();\n                } else {\n                    openMenu();\n                }\n            });\n\n            document.addEventListener("click", (event) => {\n                if (\n                    sidebar.classList.contains("open")\n                    && event.target instanceof Node\n                    && !sidebar.contains(event.target)\n                    && !menuToggle.contains(event.target)\n                ) {\n                    closeMenu();\n                }\n            }, true);\n\n            document.addEventListener("keydown", (event) => {\n                if (event.key === "Escape" && sidebar.classList.contains("open")) {\n                    closeMenu(true);\n                }\n            });\n\n            sidebar.querySelectorAll("nav a").forEach((link) => {\n                link.addEventListener("click", () => closeMenu());\n            });\n\n            mobileViewport.addEventListener("change", (event) => {\n                if (!event.matches) {\n                    closeMenu();\n                }\n            });\n\n            const idleTimeout = 60 * 60 * 1000;\n            const lastRequestKey = "riza-session-last-request";\n            let lastRequestAt = Date.now();\n            let idleTimer;\n\n            const scheduleIdleLogout = (timestamp) => {\n                lastRequestAt = Math.max(lastRequestAt, timestamp);\n                window.clearTimeout(idleTimer);\n                const remaining = idleTimeout - (Date.now() - lastRequestAt);\n                if (remaining <= 0) {\n                    logoutForm.requestSubmit();\n                    return;\n                }\n                idleTimer = window.setTimeout(\n                    () => scheduleIdleLogout(lastRequestAt),\n                    remaining\n                );\n            };\n\n            window.addEventListener("storage", (event) => {\n                if (event.key === lastRequestKey && event.newValue) {\n                    const timestamp = Number(event.newValue);\n                    if (Number.isFinite(timestamp)) {\n                        scheduleIdleLogout(timestamp);\n                    }\n                }\n            });\n\n            document.addEventListener("visibilitychange", () => {\n                if (!document.hidden) {\n                    scheduleIdleLogout(lastRequestAt);\n                }\n            });\n\n            localStorage.setItem(lastRequestKey, String(lastRequestAt));\n            scheduleIdleLogout(lastRequestAt);\n        })();\n    </script>\n</body>\n</html>'
+
+----------------------------------------------------------------------
+Ran 85 tests in 40.095s
+
+FAILED (failures=1, errors=2)
+Destroying test database for alias 'default'...

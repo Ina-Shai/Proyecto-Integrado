@@ -1,4 +1,5 @@
 from django.contrib.auth import logout
+from django.conf import settings
 from django.contrib import messages
 from django.utils import timezone
 
@@ -29,7 +30,7 @@ class InactividadAdministrativaMiddleware:
 
             if (
                 ultima_actividad is not None
-                and (ahora - ultima_actividad).total_seconds() >= 15 * 60
+                and (ahora - ultima_actividad).total_seconds() >= settings.ADMIN_IDLE_MINUTES * 60
             ):
                 logout(request)
                 messages.warning(
