@@ -1778,3 +1778,13 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
 .reporte-card p { margin: 0; }
 .reporte-acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .reporte-acciones select, .reporte-acciones input[type="date"] { width: auto; min-width: 150px; }
+
+/* Acciones destructivas */
+.btn-peligro { color: #a12d2d; border-color: rgba(161, 45, 45, .45); }
+.btn-peligro:hover { background: rgba(161, 45, 45, .08); }
+.btn-peligro-solido { background: #a12d2d; border-color: #a12d2d; }
+.btn-peligro-solido:hover { background: #8a2424; }
+
+/* Enlaces dentro de las tablas */
+.enlace-producto, .enlace-lotes { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.enlace-producto:hover, .enlace-lotes:hover { color: var(--accent, #00ac69); border-bottom-style: solid; }

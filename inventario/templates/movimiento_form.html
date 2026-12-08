@@ -66,7 +66,7 @@
 
         {{ motivos_por_tipo|json_script:"motivos-data" }}
         <div id="errores-js" class="alert-msg alert-error" hidden></div>
-        <form id="form-movimiento" method="post" novalidate>
+        <form id="form-movimiento" method="post" novalidate data-url-mercaderia="{% url 'lotes_create' %}">
             {% csrf_token %}
             {{ movimiento_form.submission_key }}
 
@@ -85,7 +85,7 @@
                     <select name="producto" id="id_producto" style="display: none;">
                         <option value="">Selecciona un producto...</option>
                         {% for producto in productos %}
-                            <option value="{{ producto.pk }}" {% if movimiento_form.producto.value|stringformat:"s" == producto.pk|stringformat:"s" %}selected{% endif %}>
+                            <option value="{{ producto.pk }}" data-stock="{{ producto.stock }}" data-lotes="{% if producto.pk in productos_con_lotes %}1{% else %}0{% endif %}" {% if movimiento_form.producto.value|stringformat:"s" == producto.pk|stringformat:"s" %}selected{% endif %}>
                                 {{ producto.codigo }} - {{ producto.nombre }} (Stock: {{ producto.stock }})
                             </option>
                         {% endfor %}
@@ -104,6 +104,7 @@
                             <option
                                 value="{{ lote.pk }}"
                                 data-producto-id="{{ lote.producto_id }}"
+                                data-disp="{{ lote.existencias }}"
                                 data-saldos="{% for s in lote.saldos.all %}{% if s.cantidad > 0 %}{{ s.ubicacion_id }}:{{ s.cantidad }},{% endif %}{% endfor %}"
                                 {% if movimiento_form.lote.value|stringformat:"s" == lote.pk|stringformat:"s" %}selected{% endif %}
                             >
@@ -154,6 +155,11 @@
                     </select>
                     {% for error in movimiento_form.destino.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
                 </div>
+            </div>
+
+            <div id="aviso-sin-lotes" class="aviso-campo" hidden>
+                <span id="aviso-sin-lotes-texto"></span>
+                <a id="aviso-sin-lotes-enlace" href="{% url 'lotes_create' %}" class="btn-primary" style="margin-top:8px; display:inline-block;">Registrar mercadería de este producto</a>
             </div>
 
             <div id="campo-sellado" class="aviso-campo" hidden>
@@ -269,6 +275,39 @@
 
                     const refrescar = () => { refrescarUbicaciones(); refrescarMerma(); };
 
+                    const aviso = $("aviso-sin-lotes"), avisoTexto = $("aviso-sin-lotes-texto"), avisoEnlace = $("aviso-sin-lotes-enlace");
+                    const urlMercaderia = formulario.dataset.urlMercaderia;
+                    const refrescarAviso = () => {
+                        const optProd = producto.options[producto.selectedIndex];
+                        if (!optProd || !optProd.value) { aviso.hidden = true; return; }
+                        const lotesElegibles = Array.from(lote.options).filter(
+                            (o) => o.value && o.dataset.productoId === optProd.value && window.elegible(lote, o));
+                        if (lotesElegibles.length) {
+                            aviso.hidden = true;
+                            if (lotesElegibles.length === 1 && !lote.value) {
+                                lote.value = lotesElegibles[0].value;  // un solo lote posible: se elige solo
+                                lote.dispatchEvent(new Event("change"));
+                                lote.dispatchEvent(new Event("sync"));
+                            }
+                            return;
+                        }
+                        avisoTexto.textContent = tipo.value === "entrada"
+                            ? "Este producto aún no tiene lotes, así que no hay nada a lo que sumar. Si llegó mercadería, regístrala como nueva."
+                            : "Este producto no tiene unidades disponibles en ningún lote. Si llegó mercadería, regístrala primero.";
+                        avisoEnlace.href = `${urlMercaderia}?producto=${optProd.value}`;
+                        aviso.hidden = false;
+                    };
+                    const limpiarNoElegibles = () => {
+                        [producto, lote].forEach((sel) => {
+                            const opt = sel.options[sel.selectedIndex];
+                            if (opt && opt.value && !window.elegible(sel, opt)) {
+                                sel.value = "";
+                                sel.dispatchEvent(new Event("sync"));
+                            }
+                        });
+                    };
+                    producto.addEventListener("change", () => { refrescarAviso(); });
+                    tipo.addEventListener("change", () => { limpiarNoElegibles(); refrescarAviso(); });
                     tipo.addEventListener("change", () => { motivo.value = ""; llenarMotivos(); refrescar(); });
                     motivo.addEventListener("change", refrescarMerma);
                     obs.addEventListener("input", refrescarMerma);
@@ -285,6 +324,7 @@
                     });
                     llenarMotivos();
                     refrescar();
+                    refrescarAviso();
 
                     formulario.addEventListener("submit", (event) => {
                         if (enviando) { event.preventDefault(); return; }
@@ -311,6 +351,20 @@
                 })();
             </script>
 
+            <script>
+                const tipo_actual = () => document.getElementById("id_tipo").value;
+                // Qué productos y lotes se pueden elegir según el tipo de movimiento.
+                window.elegible = (select, opt) => {
+                    const sale = tipo_actual() !== "entrada";
+                    if (select.id === "id_producto") {
+                        return sale ? Number(opt.dataset.stock) > 0 : opt.dataset.lotes === "1";
+                    }
+                    if (select.id === "id_lote") {
+                        return sale ? Number(opt.dataset.disp) > 0 : true;
+                    }
+                    return true;
+                };
+            </script>
             <script>
                 (() => {
                     const normalizar = (texto) =>
@@ -352,6 +406,7 @@
 
                             const opciones = Array.from(select.options).filter((opt) => {
                                 if (!opt.value) return false;
+                                if (!window.elegible(select, opt)) return false;
                                 if (
                                     select.id === "id_lote" &&
                                     productoSeleccionado &&
@@ -367,7 +422,16 @@
                             if (!opciones.length) {
                                 const vacio = document.createElement("div");
                                 vacio.className = "combobox-empty";
-                                vacio.textContent = "Sin coincidencias.";
+                                vacio.textContent = consulta ? "Sin coincidencias." : "No hay opciones disponibles para este tipo de movimiento.";
+                                if (select.id === "id_producto") {
+                                    vacio.append(tipo_actual() !== "entrada"
+                                        ? " Solo aparecen productos con unidades disponibles. Si llegó mercadería, "
+                                        : " Las entradas son para productos que ya tienen lotes (devoluciones, ajustes). Si llegó mercadería nueva, ");
+                                    const enlace = document.createElement("a");
+                                    enlace.href = document.getElementById("form-movimiento").dataset.urlMercaderia;
+                                    enlace.textContent = "regístrala aquí";
+                                    vacio.append(enlace, ".");
+                                }
                                 menu.append(vacio);
                                 menu.hidden = false;
                                 return;

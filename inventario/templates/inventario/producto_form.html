@@ -33,6 +33,19 @@
             {% endfor %}
 
             <datalist id="lista-subcategorias">{% for sc in form.subcategorias_existentes %}<option value="{{ sc }}">{% endfor %}</datalist>
+            {% if form.instance.pk and puede_eliminar %}
+                <div class="aviso-campo" style="margin-top: 20px;">
+                    {% if sin_historial %}
+                        <strong>¿Lo ingresaste por error?</strong>
+                        <small class="muted" style="display:block; margin: 4px 0 8px;">Este producto no tiene lotes ni movimientos, por lo que se puede eliminar.</small>
+                        <a href="{% url 'producto_eliminar' form.instance.pk %}" class="btn-secondary btn-peligro">Eliminar producto</a>
+                    {% else %}
+                        <strong>Este producto tiene historial.</strong>
+                        <small class="muted" style="display:block;">No se puede eliminar para no perder la trazabilidad de sus lotes y movimientos. Si ya no lo vendes, desactívalo desde el listado de productos y dejará de aparecer en las listas.</small>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <a href="{% if next_url %}{{ next_url }}{% else %}{% url 'producto_list' %}{% endif %}" class="btn-secondary">Cancelar</a>
                 <button type="submit" class="btn-primary">Guardar</button>

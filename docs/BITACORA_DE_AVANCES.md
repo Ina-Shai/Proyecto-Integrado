@@ -138,3 +138,11 @@ Parámetros configurables de alertas y menú de módulos activos, uso de la Bit�
 - Comando `python manage.py normalizar_catalogo` (simulación por defecto; `--aplicar` guarda; `--quitar-contenido-del-nombre`) para ordenar datos ya cargados y avisar posibles duplicados.
 - Planilla de carga inicial depurada: nombres sin contenido, en mayúsculas, columna subcategoria; revisión sin errores (99 productos, 0 duplicados).
 - Pruebas: 192 en total, todas OK.
+
+## A19 — Flujo de ingreso de mercadería y movimientos (8/12/2026)
+- Decisión (Shaira): un lote es "lo que llegó con una misma etiqueta del fabricante". Los fabricantes etiquetan cada tanda; Sandra no suele revisarlo, por eso el sistema lo comprueba por ella.
+- Registrar mercadería: si el producto ya tiene un lote con el mismo código de fabricante y el mismo vencimiento, el sistema pregunta si se suma a ese lote o se crea uno nuevo. El código del fabricante pasó de "opcional" a "recomendado" con una explicación.
+- Movimientos: en Salida y Traslado solo aparecen productos y lotes con unidades disponibles; en Entrada, productos que ya tienen lotes. Si el producto tiene un solo lote posible se elige solo. Cuando no hay opciones, el mensaje lleva a Registrar mercadería.
+- Eliminar producto: solo si no tiene lotes ni movimientos (botón en la edición, con confirmación, permiso `delete_producto` y registro en la Bitácora). Con historial se explica que corresponde desactivarlo.
+- Inventarios: nueva columna Lotes (cantidad y vencimiento más próximo, por inventario general, tienda y peluquería) y el nombre del producto abre su ficha.
+- Pruebas: ver evidencia `docs/evidencias/2026-12-08_pruebas_flujo_lotes.txt`; verificación manual en navegador del formulario de Movimientos y de la pregunta de lote repetido.

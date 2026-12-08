@@ -1,0 +1,24 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Eliminar producto · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'producto_update' producto.pk %}" class="volver-link">← Volver al producto</a></p>
+    <h1>Eliminar producto</h1>
+    <div class="panel" style="max-width: 640px;">
+        <p><strong>{{ producto.codigo }} · {{ producto.nombre }}</strong></p>
+        {% if puede_eliminar %}
+            <p>Se eliminará del catálogo de forma definitiva. Esta acción no se puede deshacer y quedará registrada en la bitácora.</p>
+            <form method="POST">
+                {% csrf_token %}
+                <div style="display:flex; gap:10px; justify-content:flex-end;">
+                    <a href="{% url 'producto_update' producto.pk %}" class="btn-secondary">Cancelar</a>
+                    <button type="submit" class="btn-primary btn-peligro-solido">Sí, eliminar</button>
+                </div>
+            </form>
+        {% else %}
+            <p>Este producto tiene lotes o movimientos registrados, así que no se puede eliminar sin perder su historial. Puedes desactivarlo desde el listado de productos.</p>
+            <a href="{% url 'producto_list' %}" class="btn-secondary">Volver a productos</a>
+        {% endif %}
+    </div>
+{% endblock %}

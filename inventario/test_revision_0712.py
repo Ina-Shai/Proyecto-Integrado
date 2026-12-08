@@ -488,3 +488,73 @@ class NormalizarCatalogoComandoTests(TestCase):
         p1.refresh_from_db()
         self.assertEqual((p1.nombre, p1.contenido_neto, p1.unidad_medida.simbolo), ("TRATAMIENTO CARIBE", 1, "kg"))
         self.assertEqual(Marca.objects.get().nombre, "ETNIKER")
+
+
+class FlujoLotesYProductosTests(TestCase):
+    def setUp(self):
+        self.usuario = crear_usuario()
+        self.client.force_login(self.usuario)
+        self.producto = crear_producto("CREMA FLUJO")
+        self.tienda = Ubicacion.objects.get(tipo=Ubicacion.Tipo.VENTA, activa=True)
+
+    def _mercaderia(self, **extra):
+        datos = {"submission_key": __import__("uuid").uuid4(), "producto": self.producto.pk, "destino": self.tienda.pk,
+                 "cantidad": 5, "motivo": "compra", "fecha_vencimiento": "2027-06-30", "codigo_fabricante": "L-123"}
+        datos.update(extra)
+        return self.client.post(reverse("lotes_create"), datos)
+
+    def test_mismo_codigo_y_vencimiento_pregunta_y_permite_sumar(self):
+        self._mercaderia()
+        self.assertEqual(Lote.objects.count(), 1)
+        r = self._mercaderia(cantidad=3)
+        self.assertContains(r, "Ya existe un lote con este código y vencimiento")
+        self.assertEqual(Lote.objects.count(), 1)
+        r = self._mercaderia(cantidad=3, decision="sumar", codigo_fabricante="l-123")
+        self.assertEqual(r.status_code, 302)
+        lote = Lote.objects.get()
+        self.assertEqual(lote.existencias, 8)
+
+    def test_mismo_codigo_permite_crear_lote_nuevo_si_se_decide(self):
+        self._mercaderia()
+        self._mercaderia(decision="nuevo")
+        self.assertEqual(Lote.objects.count(), 2)
+
+    def test_otro_vencimiento_crea_lote_sin_preguntar(self):
+        self._mercaderia()
+        r = self._mercaderia(fecha_vencimiento="2028-01-31")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Lote.objects.count(), 2)
+
+    def test_eliminar_solo_sin_historial(self):
+        r = self.client.post(reverse("producto_eliminar", args=[self.producto.pk]))
+        self.assertEqual(r.status_code, 302)
+        from .models import Producto
+
+        self.assertFalse(Producto.objects.filter(pk=self.producto.pk).exists())
+        from cuentas.models import Bitacora
+
+        self.assertTrue(Bitacora.objects.filter(accion="eliminar_producto").exists())
+        con_historial = crear_producto("CON HISTORIAL")
+        crear_lote_con_stock(con_historial, 2, self.usuario)
+        r = self.client.post(reverse("producto_eliminar", args=[con_historial.pk]))
+        self.assertTrue(Producto.objects.filter(pk=con_historial.pk).exists())
+        self.assertContains(self.client.get(reverse("producto_update", args=[con_historial.pk])), "tiene historial")
+        self.assertContains(self.client.get(reverse("producto_update", args=[self.producto.pk or 0])) if False else self.client.get(reverse("producto_update", args=[crear_producto("LIBRE").pk])), "Eliminar producto")
+
+    def test_eliminar_exige_permiso(self):
+        self.client.force_login(crear_usuario("sinborrar", superusuario=False))
+        self.assertEqual(self.client.get(reverse("producto_eliminar", args=[self.producto.pk])).status_code, 403)
+
+    def test_inventarios_muestran_lotes_y_enlace_a_la_ficha(self):
+        crear_lote_con_stock(self.producto, 4, self.usuario, vence_en_dias=40, codigo_fabricante="A")
+        crear_lote_con_stock(self.producto, 2, self.usuario, vence_en_dias=90, codigo_fabricante="B")
+        r = self.client.get(reverse("inventario"))
+        self.assertContains(r, "2 lotes")
+        self.assertContains(r, reverse("producto_detalle", args=[self.producto.pk]))
+        self.assertContains(r, "<th>Lotes</th>", count=3)
+
+    def test_movimientos_marca_stock_y_lotes_para_filtrar(self):
+        r = self.client.get(reverse("movimiento_nuevo"))
+        self.assertContains(r, 'data-stock="0"')
+        self.assertContains(r, 'data-lotes="0"')
+        self.assertContains(r, "aviso-sin-lotes")

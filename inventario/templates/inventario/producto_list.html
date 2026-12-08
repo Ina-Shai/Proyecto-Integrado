@@ -104,7 +104,7 @@
                     {% for producto in productos %}
                         <tr>
                             <td>{{ producto.codigo }}</td>
-                            <td>{{ producto.nombre }}</td>
+                            <td><a href="{% url 'producto_detalle' producto.pk %}" class="enlace-producto">{{ producto.nombre }}</a></td>
                             <td>{{ producto.categoria.nombre }}</td>
                             <td>{{ producto.contenido_texto }}</td>
                             <td>{{ producto.stock }}</td>

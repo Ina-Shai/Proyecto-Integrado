@@ -34,6 +34,17 @@
             </div>
         {% endif %}
 
+        {% if coincidencia %}
+            <div class="aviso-campo" role="alert" id="aviso-coincidencia">
+                <strong>Ya existe un lote con este código y vencimiento.</strong>
+                <p style="margin: 6px 0;">El lote <strong>{{ coincidencia.identificador }}</strong> de este producto (código del fabricante {{ coincidencia.codigo_fabricante }}) tiene {{ coincidencia.existencias_total }} unidades. Si lo que llegó trae la misma etiqueta, lo habitual es sumarlo a ese lote.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button type="submit" name="decision" value="sumar" class="btn-primary">Sumar al lote {{ coincidencia.identificador }}</button>
+                    <button type="submit" name="decision" value="nuevo" class="btn-secondary">Crear un lote nuevo igualmente</button>
+                </div>
+            </div>
+        {% endif %}
+
         <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px;">
             <a
                 href="{% url 'lotes' %}"
@@ -42,6 +53,7 @@
             >
                 Cancelar
             </a>
+            {% if not coincidencia %}
             <button
                 type="submit"
                 class="btn-primary"
@@ -49,9 +61,11 @@
             >
                 Guardar Lote
             </button>
+            {% endif %}
         </div>
     </form>
 </div>
+{% if coincidencia %}<script>document.getElementById("aviso-coincidencia").scrollIntoView({block: "center"});</script>{% endif %}
 {% if es_alta and perms.inventario.add_producto %}
 <script>
 (() => {

@@ -347,7 +347,35 @@ class LotesCreateView(PermissionRequiredMixin, View):
         form = LoteNuevoForm(request.POST)
         if form.is_valid():
             datos = form.cleaned_data
+            decision = request.POST.get("decision", "")
+            coincidencia = None
+            codigo = (datos["codigo_fabricante"] or "").strip()
+            if codigo and decision != "nuevo":
+                coincidencia = (
+                    Lote.objects.con_existencias()
+                    .filter(producto=datos["producto"], codigo_fabricante__iexact=codigo,
+                            fecha_vencimiento=datos["fecha_vencimiento"])
+                    .order_by("identificador").first()
+                )
+            if coincidencia and decision != "sumar":
+                # Mismo producto, mismo código del fabricante y mismo vencimiento: probablemente es el mismo lote.
+                return render(request, self.template_name, {"form": form, "es_alta": True, "coincidencia": coincidencia})
             try:
+                if coincidencia and decision == "sumar":
+                    movimiento, creado = registrar_movimiento(
+                        tipo="entrada", producto=datos["producto"], lote=coincidencia, cantidad=datos["cantidad"],
+                        responsable=request.user, motivo=datos["motivo"], destino=datos["destino"],
+                        idempotency_key=datos["submission_key"],
+                    )
+                    if creado:
+                        messages.success(
+                            request,
+                            f"Se sumaron {movimiento.cantidad} unidades al lote {coincidencia.identificador} "
+                            f"(ahora tiene {coincidencia.existencias_total + movimiento.cantidad}).",
+                        )
+                    else:
+                        messages.info(request, "Este movimiento ya fue registrado.")
+                    return redirect('lotes')
                 movimiento, creado = registrar_entrada_con_lote(
                     producto=datos['producto'],
                     cantidad=datos['cantidad'],
@@ -410,9 +438,72 @@ class ProductoUpdateView(PermissionRequiredMixin, UpdateView):
     template_name = 'inventario/producto_form.html'
     success_url = reverse_lazy('producto_list')
 
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['puede_eliminar'] = self.request.user.has_perm('inventario.delete_producto')
+        contexto['sin_historial'] = _puede_eliminarse(self.object)
+        return contexto
+
     def form_valid(self, form):
         messages.success(self.request, "Producto actualizado exitosamente.")
         return super().form_valid(form)
+
+
+def _adjuntar_resumen_lotes(productos):
+    """Agrega a cada producto cuántos lotes con unidades tiene y cuál vence primero (general, tienda y peluquería)."""
+    ids = [p.pk for p in productos]
+    grupos = {p.pk: {"general": {}, "tienda": {}, "peluqueria": {}} for p in productos}
+    filas = SaldoLote.objects.filter(lote__producto_id__in=ids, cantidad__gt=0).values_list(
+        "lote__producto_id", "lote_id", "lote__fecha_vencimiento", "ubicacion__tipo")
+    for producto_id, lote_id, vence, tipo in filas:
+        grupos[producto_id]["general"][lote_id] = vence
+        if tipo == Ubicacion.Tipo.VENTA:
+            grupos[producto_id]["tienda"][lote_id] = vence
+        elif tipo == Ubicacion.Tipo.USO_INTERNO:
+            grupos[producto_id]["peluqueria"][lote_id] = vence
+
+    def resumen(lotes):
+        fechas = [f for f in lotes.values() if f is not None]
+        return {"cantidad": len(lotes), "vence": min(fechas) if fechas else None,
+                "sin_fecha": any(f is None for f in lotes.values())}
+
+    for p in productos:
+        p.lotes_general = resumen(grupos[p.pk]["general"])
+        p.lotes_tienda = resumen(grupos[p.pk]["tienda"])
+        p.lotes_peluqueria = resumen(grupos[p.pk]["peluqueria"])
+
+
+def _puede_eliminarse(producto):
+    """Solo se elimina un producto sin lotes ni movimientos; con historial se desactiva."""
+    return not producto.lotes.exists() and not producto.movimientos.exists()
+
+
+class ProductoEliminarView(PermissionRequiredMixin, View):
+    permission_required = "inventario.delete_producto"
+    raise_exception = True
+    template_name = "inventario/producto_confirmar_eliminar.html"
+
+    def get(self, request, pk):
+        producto = get_object_or_404(Producto, pk=pk)
+        return render(request, self.template_name, {"producto": producto, "puede_eliminar": _puede_eliminarse(producto)})
+
+    def post(self, request, pk):
+        producto = get_object_or_404(Producto, pk=pk)
+        if not _puede_eliminarse(producto):
+            messages.error(request, "Este producto tiene historial y no se puede eliminar. Puedes desactivarlo.")
+            return redirect("producto_list")
+        datos = {"codigo": producto.codigo, "nombre": producto.nombre}
+        try:
+            with transaction.atomic():
+                producto.delete()
+        except IntegrityError:
+            messages.error(request, "Este producto tiene historial y no se puede eliminar. Puedes desactivarlo.")
+            return redirect("producto_list")
+        from cuentas.auditoria import registrar_bitacora
+
+        registrar_bitacora(request, "eliminar_producto", "Producto", datos["codigo"], anterior=datos)
+        messages.success(request, f"El producto {datos['nombre']} fue eliminado.")
+        return redirect("producto_list")
 
 
 # 4. Desactivación de Producto
@@ -467,6 +558,7 @@ def inventario_view(request):
     # Cada lista incluye lo que hay hoy y lo que alguna vez estuvo allí (para ver también los agotados).
     productos_tienda = [p for p in productos_general if p.stock_venta > 0 or p.tuvo_tienda]
     productos_peluqueria = [p for p in productos_general if p.stock_uso_interno > 0 or p.tuvo_peluqueria]
+    _adjuntar_resumen_lotes(productos_general)
     for prod in productos_general:
         prod.stock_tienda = prod.stock_venta
         prod.stock_peluqueria = prod.stock_uso_interno
@@ -719,6 +811,7 @@ def movimiento_nuevo_view(request):
         "movimiento_form.html",
         {
             "productos": productos,
+            "productos_con_lotes": set(Lote.objects.values_list("producto_id", flat=True)),
             "lotes": lotes,
             "ubicaciones": ubicaciones,
             "movimientos_recientes": recientes,

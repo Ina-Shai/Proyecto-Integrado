@@ -1325,6 +1325,7 @@ def matriz_permisos_view(request, pk):
 ACCIONES_BITACORA = (
     ("crear_usuario", "Crear usuario"),
     ("actualizar_parametros", "Actualizar parámetros"),
+    ("eliminar_producto", "Eliminar producto"),
     ("editar_usuario", "Editar usuario"),
     ("crear_rol", "Crear rol"),
     ("crear_grupo", "Crear grupo"),

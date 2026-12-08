@@ -52,7 +52,8 @@ class LoteNuevoForm(forms.Form):
         ),
     )
     codigo_fabricante = forms.CharField(
-        required=False, max_length=100, label="Código del fabricante (opcional)",
+        required=False, max_length=100, label="Código del fabricante (recomendado)",
+        help_text="Escríbelo tal como aparece en el envase. Así el sistema reconoce si esta mercadería es del mismo lote y se puede ubicar un producto ante un retiro.",
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Tal como aparece en el envase'}),
     )
     costo_unitario = forms.DecimalField(
