@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import ListView, CreateView, UpdateView, View
 from cuentas.decorators import administrador_required
+from cuentas.roles import es_administrador
 from .forms import (
     ParametrosAlertasForm,
     CategoriaForm,
@@ -95,6 +96,13 @@ def inicio_view(request):
 
 
 # 1. Listado de Productos
+def _subcategorias_existentes():
+    return list(
+        Producto.objects.exclude(subcategoria="").order_by("subcategoria")
+        .values_list("subcategoria", flat=True).distinct()
+    )
+
+
 class ProductoListView(PermissionRequiredMixin, ListView):
     model = Producto
     permission_required = "inventario.view_producto"
@@ -112,12 +120,14 @@ class ProductoListView(PermissionRequiredMixin, ListView):
 
         query = self.request.GET.get('q', '').strip()
         categoria_id = self.request.GET.get('categoria', '').strip()
+        subcategoria = self.request.GET.get('subcategoria', '').strip()
         estado_stock = self.request.GET.get('estado', '').strip()
         activo = self.request.GET.get('activo', '').strip()
 
         if query:
             queryset = queryset.filter(
                 Q(nombre__icontains=query)
+                | Q(subcategoria__icontains=query)
                 | Q(codigo__icontains=query)
                 | Q(categoria__nombre__icontains=query)
                 | Q(marca__nombre__icontains=query)
@@ -125,6 +135,8 @@ class ProductoListView(PermissionRequiredMixin, ListView):
 
         if categoria_id:
             queryset = queryset.filter(categoria_id=categoria_id)
+        if subcategoria:
+            queryset = queryset.filter(subcategoria=subcategoria)
 
         estados_validos = {choice[0] for choice in Producto.Estado.choices}
         if estado_stock in estados_validos:
@@ -141,6 +153,7 @@ class ProductoListView(PermissionRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         query = self.request.GET.get('q', '').strip()
         categoria_id = self.request.GET.get('categoria', '').strip()
+        subcategoria = self.request.GET.get('subcategoria', '').strip()
         estado_stock = self.request.GET.get('estado', '').strip()
         activo = self.request.GET.get('activo', '').strip()
 
@@ -150,12 +163,14 @@ class ProductoListView(PermissionRequiredMixin, ListView):
         context.update({
             'query': query,
             'categoria_id': categoria_id,
+            'subcategoria_filtro': subcategoria,
+            'subcategorias': _subcategorias_existentes(),
             'estado_filtro': estado_stock,
             'activo_filtro': activo,
             'categorias': Categoria.objects.order_by('nombre'),
             'estados_stock': Producto.Estado.choices,
             'filtros_query': parametros.urlencode(),
-            'tiene_filtros': any([query, categoria_id, estado_stock, activo]),
+            'tiene_filtros': any([query, categoria_id, subcategoria, estado_stock, activo]),
             'puede_crear_categoria': self.request.user.has_perm('inventario.add_categoria'),
         })
         return context
@@ -406,7 +421,8 @@ class ProductoDesactivarView(PermissionRequiredMixin, View):
     raise_exception = True
     def post(self, request, pk, *args, **kwargs):
         producto = get_object_or_404(Producto, pk=pk)
-        producto.esta_activo = not producto.esta_activo
+        deseado = request.POST.get("activo")
+        producto.esta_activo = (deseado == "1") if deseado in ("0", "1") else not producto.esta_activo
         producto.save()
 
         if producto.esta_activo:
@@ -421,6 +437,7 @@ class ProductoDesactivarView(PermissionRequiredMixin, View):
 def inventario_view(request):
     query = request.GET.get("q", "").strip()
     categoria_id = request.GET.get("categoria", "").strip()
+    subcategoria = request.GET.get("subcategoria", "").strip()
 
     base_qs = (
         Producto.objects.filter(esta_activo=True)
@@ -435,6 +452,7 @@ def inventario_view(request):
             Q(nombre__icontains=query)
             | Q(codigo__icontains=query)
             | Q(categoria__nombre__icontains=query)
+            | Q(subcategoria__icontains=query)
             | Q(marca__nombre__icontains=query)
             | Q(lotes__identificador__icontains=query)
             | Q(lotes__codigo_fabricante__icontains=query)
@@ -442,6 +460,8 @@ def inventario_view(request):
 
     if categoria_id:
         base_qs = base_qs.filter(categoria_id=categoria_id)
+    if subcategoria:
+        base_qs = base_qs.filter(subcategoria=subcategoria)
 
     productos_general = list(base_qs)
     # Cada lista incluye lo que hay hoy y lo que alguna vez estuvo allí (para ver también los agotados).
@@ -490,6 +510,8 @@ def inventario_view(request):
             "categorias": categorias,
             "query": query,
             "categoria_id": categoria_id,
+            "subcategoria_filtro": subcategoria,
+            "subcategorias": _subcategorias_existentes(),
             "resumen_general": resumen_general,
         },
     )
@@ -959,15 +981,16 @@ def exportar_inventario_view(request):
     from .exportaciones import filtrar_productos_inventario, respuesta_tabular
 
     productos = filtrar_productos_inventario(
-        Producto.objects.filter(esta_activo=True).con_stock().select_related("categoria", "marca").order_by("nombre"),
+        Producto.objects.filter(esta_activo=True).con_stock().select_related("categoria", "marca", "unidad_medida").order_by("nombre"),
         request.GET.get("q", "").strip(), request.GET.get("categoria", "").strip(),
+        request.GET.get("subcategoria", "").strip(),
     )
     encabezados = [
-        "SKU", "Producto", "Marca", "Categoría", "Stock total", "Stock tienda", "Stock peluquería",
+        "SKU", "Producto", "Marca", "Categoría", "Subcategoría", "Contenido", "Stock total", "Stock tienda", "Stock peluquería",
         "Estado general", "Estado tienda", "Estado peluquería",
     ]
     filas = (
-        [p.codigo, p.nombre, p.marca.nombre if p.marca else "", p.categoria.nombre, p.stock, p.stock_en_tienda,
+        [p.codigo, p.nombre, p.marca.nombre if p.marca else "", p.categoria.nombre, p.subcategoria, p.contenido_texto, p.stock, p.stock_en_tienda,
          p.stock_en_peluqueria, p.get_estado_display(), p.get_estado_tienda_display(), p.get_estado_peluqueria_display()]
         for p in productos
     )
@@ -1024,3 +1047,20 @@ def parametros_view(request):
     else:
         form = ParametrosAlertasForm(initial=dict(zip(CLAVES_UMBRALES, obtener_umbrales())))
     return render(request, "inventario/parametros.html", {"form": form, "etiquetas": etiquetas_vencimiento(obtener_umbrales())})
+
+
+@login_required
+def reportes_view(request):
+    """Descarga de reportes técnicos en Excel o CSV, según los permisos de cada persona."""
+    usuario = request.user
+    puede_productos = usuario.has_perm("inventario.view_producto")
+    puede_lotes = usuario.has_perm("inventario.view_lote")
+    puede_mov = usuario.has_perm("inventario.view_movimiento")
+    puede_bitacora = es_administrador(usuario)
+    if not (puede_productos or puede_lotes or puede_mov or puede_bitacora):
+        raise PermissionDenied
+    return render(request, "inventario/reportes.html", {
+        "puede_productos": puede_productos, "puede_lotes": puede_lotes, "puede_mov": puede_mov,
+        "puede_bitacora": puede_bitacora, "categorias": Categoria.objects.order_by("nombre"),
+        "subcategorias": _subcategorias_existentes(),
+    })

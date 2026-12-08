@@ -28,6 +28,7 @@ urlpatterns = [
     path('categorias/nueva/', CategoriaCreateView.as_view(), name='categoria_create'),
     path('productos/<int:pk>/editar/', ProductoUpdateView.as_view(), name='producto_update'),
     path('productos/<int:pk>/desactivar/', ProductoDesactivarView.as_view(), name='producto_desactivar'),
+    path('reportes/', views.reportes_view, name='reportes'),
     path('parametros/', views.parametros_view, name='parametros'),
     path('movimientos/', views.movimientos_view, name='movimientos'),
     path('movimientos/nuevo/', views.movimiento_nuevo_view, name='movimiento_nuevo'),

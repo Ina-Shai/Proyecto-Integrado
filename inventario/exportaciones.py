@@ -68,7 +68,7 @@ def respuesta_tabular(nombre_base, encabezados, filas, formato):
     return respuesta
 
 
-def filtrar_productos_inventario(queryset, consulta="", categoria_id=""):
+def filtrar_productos_inventario(queryset, consulta="", categoria_id="", subcategoria=""):
     from django.db.models import Q
 
     if consulta:
@@ -79,11 +79,13 @@ def filtrar_productos_inventario(queryset, consulta="", categoria_id=""):
         ).distinct()
     if categoria_id:
         queryset = queryset.filter(categoria_id=categoria_id)
+    if subcategoria:
+        queryset = queryset.filter(subcategoria=subcategoria)
     return queryset
 
 
 ENCABEZADOS_PRODUCTOS = [
-    "SKU", "Nombre", "Marca", "Categoría", "Formato", "Contenido neto", "Unidad", "Precio de venta (CLP)",
+    "SKU", "Nombre", "Marca", "Categoría", "Subcategoría", "Formato", "Contenido neto", "Unidad", "Precio de venta (CLP)",
     "Stock mínimo tienda", "Stock mínimo peluquería", "Stock tienda", "Stock peluquería", "Stock total", "Estado",
     "Activo", "Código de barras", "Descripción", "Beneficios", "Modo de uso", "Composición", "Ideal para",
     "Características",
@@ -93,7 +95,7 @@ ENCABEZADOS_PRODUCTOS = [
 def filas_productos(queryset):
     for p in queryset:
         yield [
-            p.codigo, p.nombre, p.marca.nombre if p.marca else "", p.categoria.nombre, p.formato, p.contenido_neto,
+            p.codigo, p.nombre, p.marca.nombre if p.marca else "", p.categoria.nombre, p.subcategoria, p.formato, p.contenido_neto,
             p.unidad_medida.simbolo if p.unidad_medida else "", p.precio_venta, p.stock_minimo,
             p.stock_minimo_peluqueria, p.stock_en_tienda, p.stock_en_peluqueria, p.stock, p.get_estado_display(),
             p.esta_activo, p.codigo_barras, p.descripcion, p.beneficios, p.modo_uso, p.composicion, p.ideal_para,

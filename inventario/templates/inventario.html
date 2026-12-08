@@ -10,7 +10,6 @@
             <p class="muted" style="margin: 0;">Consulta los productos y sus existencias actuales.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <span class="descargas"><a href="{% url 'exportar_inventario' %}?q={{ query|urlencode }}&categoria={{ categoria_id|urlencode }}" class="btn-secondary">⬇ Excel</a><a href="{% url 'exportar_inventario' %}?formato=csv&q={{ query|urlencode }}&categoria={{ categoria_id|urlencode }}" class="btn-secondary">⬇ CSV</a></span>
             <a href="{% url 'movimientos' %}" class="btn-primary" style="text-decoration: none; display: inline-block;">
                 Registrar Entrada o Salida
             </a>
@@ -56,7 +55,7 @@
                 type="text"
                 name="q"
                 value="{{ query }}"
-                placeholder="Buscar por nombre, código o lote..."
+                placeholder="Buscar por nombre, código, categoría o lote..."
                 style="flex: 2; min-width: 220px;"
             >
             <select name="categoria" style="flex: 1; min-width: 180px; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
@@ -67,8 +66,14 @@
                     </option>
                 {% endfor %}
             </select>
+            <select name="subcategoria" style="flex: 1; min-width: 180px; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                <option value="">Todas las subcategorías</option>
+                {% for sc in subcategorias %}
+                    <option value="{{ sc }}" {% if subcategoria_filtro == sc %}selected{% endif %}>{{ sc }}</option>
+                {% endfor %}
+            </select>
             <button type="submit" class="btn-primary">Buscar</button>
-            {% if query or categoria_id %}
+            {% if query or categoria_id or subcategoria_filtro %}
                 <a href="{% url 'inventario' %}" class="btn-secondary">Limpiar</a>
             {% endif %}
         </form>
@@ -82,6 +87,8 @@
                         <tr>
                             <th>Código</th>
                             <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Contenido</th>
                             <th>Stock total</th>
                             <th>Ubicación</th>
                             <th>Estado</th>
@@ -92,13 +99,15 @@
                             <tr>
                                 <td>{{ producto.codigo }}</td>
                                 <td>{{ producto.nombre }}</td>
+                                <td>{{ producto.categoria.nombre }}</td>
+                                <td>{{ producto.contenido_texto }}</td>
                                 <td>{{ producto.stock }}</td>
                                 <td>{% if producto.stock_tienda %}Tienda: {{ producto.stock_tienda }}{% endif %}{% if producto.stock_tienda and producto.stock_peluqueria %} · {% endif %}{% if producto.stock_peluqueria %}Peluquería: {{ producto.stock_peluqueria }}{% endif %}{% if not producto.stock_tienda and not producto.stock_peluqueria %}—{% endif %}</td>
                                 <td><span class="estado-chip estado-{{ producto.estado }}">{{ producto.get_estado_display }}</span></td>
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="5" class="muted">No hay productos registrados con estos filtros.</td>
+                                <td colspan="7" class="muted">No hay productos registrados con estos filtros.</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -125,6 +134,8 @@
                         <tr>
                             <th>Código</th>
                             <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Contenido</th>
                             <th>Stock</th>
                             <th>Estado</th>
                         </tr>
@@ -134,12 +145,14 @@
                             <tr>
                                 <td>{{ producto.codigo }}</td>
                                 <td>{{ producto.nombre }}</td>
+                                <td>{{ producto.categoria.nombre }}</td>
+                                <td>{{ producto.contenido_texto }}</td>
                                 <td>{{ producto.stock_tienda }}</td>
                                 <td><span class="estado-chip estado-{{ producto.estado_tienda }}">{{ producto.get_estado_tienda_display }}</span></td>
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" class="muted">No hay productos en Tienda con estos filtros.</td>
+                                <td colspan="6" class="muted">No hay productos en Tienda con estos filtros.</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -163,6 +176,8 @@
                         <tr>
                             <th>Código</th>
                             <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Contenido</th>
                             <th>Stock</th>
                             <th>Estado</th>
                         </tr>
@@ -172,12 +187,14 @@
                             <tr>
                                 <td>{{ producto.codigo }}</td>
                                 <td>{{ producto.nombre }}</td>
+                                <td>{{ producto.categoria.nombre }}</td>
+                                <td>{{ producto.contenido_texto }}</td>
                                 <td>{{ producto.stock_peluqueria }}</td>
                                 <td><span class="estado-chip estado-{{ producto.estado_peluqueria }}">{{ producto.get_estado_peluqueria_display }}</span></td>
                             </tr>
                         {% empty %}
                             <tr>
-                                <td colspan="4" class="muted">No hay productos en Peluquería con estos filtros.</td>
+                                <td colspan="6" class="muted">No hay productos en Peluquería con estos filtros.</td>
                             </tr>
                         {% endfor %}
                     </tbody>

@@ -6,11 +6,13 @@ import hashlib
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from .contenido import clave_contenido, contenidos_compatibles, clave_nombre_producto, normalizar_contenido, obtener_unidad
 from .models import Categoria, Marca, Movimiento, Producto, Ubicacion, UnidadMedida, normalizar_nombre
 from .servicios import registrar_entrada_con_lote
 
@@ -109,17 +111,21 @@ def _cargar_productos(hoja, resultado, codigos_marca=None):
     marcas = {normalizar_nombre(m.nombre): m for m in Marca.objects.all()}
     categorias = {normalizar_nombre(c.nombre): c for c in Categoria.objects.all()}
     unidades = {u.simbolo.lower(): u for u in UnidadMedida.objects.all()}
-    existentes = {(normalizar_nombre(p.nombre), p.marca_id) for p in Producto.objects.only("nombre", "marca_id")}
+    existentes = defaultdict(list)  # (nombre, marca) → contenidos ya cargados
+    for p in Producto.objects.select_related("unidad_medida").only(
+            "nombre", "marca_id", "contenido_neto", "unidad_medida__simbolo"):
+        existentes[(clave_nombre_producto(p.nombre), p.marca_id)].append(
+            clave_contenido(p.contenido_neto, p.unidad_medida.simbolo if p.unidad_medida_id else ""))
     skus_usados = {c.upper() for c in Producto.objects.values_list("codigo", flat=True)}
     nuevos = []
     for n, d in _filas(hoja):
-        nombre = " ".join(_texto(d.get("nombre")).split())
+        nombre = " ".join(_texto(d.get("nombre")).split()).upper()
         if not nombre:
             resultado.errores.append(f"Productos fila {n}: falta el nombre.")
             continue
         try:
             marca = None
-            nombre_marca = " ".join(_texto(d.get("marca")).split())
+            nombre_marca = " ".join(_texto(d.get("marca")).split()).upper()
             if nombre_marca:
                 clave_m = normalizar_nombre(nombre_marca)
                 marca = marcas.get(clave_m)
@@ -128,29 +134,34 @@ def _cargar_productos(hoja, resultado, codigos_marca=None):
                     marca = Marca(nombre=nombre_marca, codigo=codigo)
                     marca.save()
                     marcas[clave_m] = marca
-            clave = (normalizar_nombre(nombre), marca.pk if marca else None)
-            if clave in existentes:
+            contenido = _numero(d.get("contenido_neto"))
+            simbolo = _texto(d.get("unidad_contenido")).lower()
+            if contenido is not None and simbolo:
+                contenido, simbolo = normalizar_contenido(contenido, simbolo)  # 1000 g → 1 kg
+            clave = (clave_nombre_producto(nombre), marca.pk if marca else None)
+            clave_cont = clave_contenido(contenido, simbolo)
+            if any(contenidos_compatibles(clave_cont, otro) for otro in existentes.get(clave, [])):
                 resultado.productos_existentes += 1
                 continue
-            nombre_cat = " ".join(_texto(d.get("categoria")).split()) or "Sin categoría"
+            nombre_cat = " ".join(_texto(d.get("categoria")).split()).upper() or "SIN CATEGORÍA"
             clave_c = normalizar_nombre(nombre_cat)
             categoria = categorias.get(clave_c)
             if categoria is None:
                 categoria = Categoria.objects.create(nombre=nombre_cat)
                 categorias[clave_c] = categoria
             unidad = None
-            simbolo = _texto(d.get("unidad_contenido")).lower()
             if simbolo:
                 unidad = unidades.get(simbolo)
                 if unidad is None:
-                    unidad = UnidadMedida.objects.create(nombre=UNIDADES.get(simbolo, simbolo), simbolo=simbolo)
+                    unidad = obtener_unidad(simbolo)
                     unidades[simbolo] = unidad
             sku = _texto(d.get("sku")).upper()
             if sku and sku in skus_usados:
                 raise ValueError(f"el SKU {sku} ya pertenece a otro producto")
             producto = Producto(
                 codigo=sku, nombre=nombre, marca=marca, categoria=categoria, unidad_medida=unidad,
-                formato=_texto(d.get("formato")), contenido_neto=_numero(d.get("contenido_neto")),
+                subcategoria=" ".join(_texto(d.get("subcategoria")).split()).upper()[:80],
+                formato=" ".join(_texto(d.get("formato")).split()).upper(), contenido_neto=contenido,
                 precio_venta=_numero(d.get("precio_venta"), entero=True) or 0,
                 stock_minimo=_numero(d.get("stock_minimo"), entero=True) or 0,
                 stock_minimo_peluqueria=_numero(d.get("stock_minimo_peluqueria"), entero=True) or 0,
@@ -165,7 +176,7 @@ def _cargar_productos(hoja, resultado, codigos_marca=None):
             else:
                 producto.save()  # el sistema asigna el SKU
                 skus_usados.add(producto.codigo.upper())
-            existentes.add(clave)
+            existentes[clave].append(clave_cont)
             resultado.productos_creados += 1
         except (ValueError, ValidationError) as exc:
             detalle = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)

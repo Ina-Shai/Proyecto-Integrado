@@ -20,7 +20,8 @@ def crear_usuario(username="operador", superusuario=True):
 
 def crear_producto(nombre="Producto de prueba", marca=None, categoria=None, **extra):
     categoria = categoria or Categoria.objects.get_or_create(nombre="Cuidado")[0]
-    unidad = UnidadMedida.objects.get_or_create(nombre="Mililitro", defaults={"simbolo": "ml"})[0]
+    unidad = extra.pop("unidad_medida", None) or UnidadMedida.objects.get_or_create(
+        nombre="Mililitro", defaults={"simbolo": "ml"})[0]
     return Producto.objects.create(nombre=nombre, categoria=categoria, unidad_medida=unidad, marca=marca, **extra)
 
 

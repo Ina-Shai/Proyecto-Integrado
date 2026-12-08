@@ -7,7 +7,7 @@ from django.urls import reverse
 from cuentas.models import Cuenta
 
 from .models import Categoria, Lote, Marca, Movimiento, Ubicacion, normalizar_nombre
-from .testutils import crear_producto, crear_usuario
+from .testutils import crear_lote_con_stock, crear_producto, crear_usuario
 
 
 class NormalizacionNombresTests(TestCase):
@@ -52,9 +52,9 @@ class AltaRapidaYStockInicialTests(TestCase):
     def test_alta_rapida_de_categoria_y_marca(self):
         self.client.force_login(crear_usuario())
         r = self.client.post(reverse("categoria_rapida"), {"nombre": "Tratamientos"})
-        self.assertEqual(r.json()["nombre"], "Tratamientos")
+        self.assertEqual(r.json()["nombre"], "TRATAMIENTOS")
         r = self.client.post(reverse("marca_rapida"), {"nombre": "Etnika"})
-        self.assertTrue(Marca.objects.filter(nombre="Etnika").exists())
+        self.assertTrue(Marca.objects.filter(nombre="ETNIKA").exists())
         self.assertEqual(r.status_code, 200)
 
     def test_alta_rapida_exige_permiso(self):
@@ -362,3 +362,129 @@ class ParametrosAlertasTests(TestCase):
     def test_solo_administradores(self):
         self.client.force_login(crear_usuario("operador2", superusuario=False))
         self.assertEqual(self.client.get(reverse("parametros")).status_code, 403)
+
+
+class ContenidoYMayusculasTests(TestCase):
+    def setUp(self):
+        from .models import UnidadMedida
+
+        self.client.force_login(crear_usuario())
+        self.categoria = Categoria.objects.create(nombre="TRATAMIENTO")
+        self.marca = Marca.objects.create(nombre="ETNIKER")
+        self.g = UnidadMedida.objects.create(nombre="Gramo", simbolo="g")
+        self.kg = UnidadMedida.objects.create(nombre="Kilogramo", simbolo="kg")
+
+    def _post(self, **extra):
+        datos = {"nombre": "Tratamiento Caribe", "marca": self.marca.pk, "categoria": self.categoria.pk,
+                 "precio_venta": 1000, "stock_minimo": 1, "esta_activo": "on"}
+        datos.update(extra)
+        return self.client.post(reverse("producto_create"), datos)
+
+    def test_conversion_de_unidades(self):
+        from decimal import Decimal
+
+        from .contenido import normalizar_contenido
+
+        self.assertEqual(normalizar_contenido(Decimal(1000), "g"), (Decimal(1), "kg"))
+        self.assertEqual(normalizar_contenido(Decimal("0.5"), "kg"), (Decimal(500), "g"))
+        self.assertEqual(normalizar_contenido(Decimal(1500), "ml"), (Decimal("1.5"), "l"))
+        self.assertEqual(normalizar_contenido(Decimal(300), "ml"), (Decimal(300), "ml"))
+
+    def test_producto_se_guarda_en_mayusculas_y_con_contenido_normalizado(self):
+        r = self._post(subcategoria="hidratación", formato="pote", contenido_neto=1000, unidad_medida=self.g.pk)
+        self.assertEqual(r.status_code, 302)
+        from .models import Producto
+
+        p = Producto.objects.get()
+        self.assertEqual((p.nombre, p.subcategoria, p.formato), ("TRATAMIENTO CARIBE", "HIDRATACIÓN", "POTE"))
+        self.assertEqual((p.contenido_neto, p.unidad_medida.simbolo), (1, "kg"))
+        self.assertEqual(p.contenido_texto, "1 kg (pote)")
+
+    def test_mismo_producto_en_otra_unidad_o_con_contenido_en_el_nombre_se_rechaza(self):
+        crear_producto("TRATAMIENTO CARIBE 1KL", marca=self.marca, categoria=self.categoria,
+                       contenido_neto=1, unidad_medida=self.kg)
+        r = self._post(contenido_neto=1000, unidad_medida=self.g.pk)
+        self.assertContains(r, "Ya existe este producto")
+        r = self._post(nombre="tratamiento caribe 1 kg", contenido_neto=1, unidad_medida=self.kg.pk)
+        self.assertContains(r, "Ya existe este producto")
+
+    def test_otro_tamano_si_es_un_producto_distinto(self):
+        crear_producto("TRATAMIENTO CARIBE", marca=self.marca, categoria=self.categoria,
+                       contenido_neto=1, unidad_medida=self.kg)
+        r = self._post(contenido_neto=250, unidad_medida=self.g.pk)
+        self.assertEqual(r.status_code, 302)
+
+    def test_contenido_sin_unidad_pide_la_unidad(self):
+        r = self._post(contenido_neto=300)
+        self.assertContains(r, "Indica la unidad del contenido")
+
+
+class ListasSubcategoriaYReportesTests(TestCase):
+    def setUp(self):
+        self.usuario = crear_usuario()
+        self.client.force_login(self.usuario)
+        self.a = crear_producto("CREMA A", subcategoria="HIDRATACIÓN", contenido_neto=300)
+        self.b = crear_producto("CREMA B", subcategoria="DEFINICIÓN")
+
+    def test_filtro_por_subcategoria_en_productos_e_inventario(self):
+        r = self.client.get(reverse("producto_list"), {"subcategoria": "HIDRATACIÓN"})
+        self.assertEqual([p.nombre for p in r.context["productos"]], ["CREMA A"])
+        self.assertContains(r, "Contenido")
+        self.assertContains(r, "300 ml")
+        crear_lote_con_stock(self.a, 3, self.usuario)
+        crear_lote_con_stock(self.b, 3, self.usuario)
+        r = self.client.get(reverse("inventario"), {"subcategoria": "DEFINICIÓN"})
+        self.assertEqual([p.nombre for p in r.context["productos_general"]], ["CREMA B"])
+        self.assertContains(r, "Categoría")
+
+    def test_check_activo_cambia_el_estado_con_mensaje(self):
+        r = self.client.post(reverse("producto_desactivar", args=[self.a.pk]), {"activo": "0"}, follow=True)
+        self.a.refresh_from_db()
+        self.assertFalse(self.a.esta_activo)
+        self.assertContains(r, "ha sido desactivado")
+        self.client.post(reverse("producto_desactivar", args=[self.a.pk]), {"activo": "1"})
+        self.a.refresh_from_db()
+        self.assertTrue(self.a.esta_activo)
+
+    def test_listas_ya_no_tienen_botones_csv_y_reportes_los_ofrece(self):
+        for nombre in ("producto_list", "inventario", "lotes", "historial_movimientos"):
+            self.assertNotContains(self.client.get(reverse(nombre)), "⬇ CSV")
+        r = self.client.get(reverse("reportes"))
+        self.assertContains(r, "Catálogo de productos")
+        self.assertContains(r, "Bitácora de auditoría")
+        self.assertContains(self.client.get(reverse("inicio")), "Reportes")
+
+    def test_exportar_inventario_incluye_contenido_y_subcategoria(self):
+        crear_lote_con_stock(self.a, 3, self.usuario)
+        r = self.client.get(reverse("exportar_inventario"), {"formato": "csv", "subcategoria": "HIDRATACIÓN"})
+        texto = r.content.decode("utf-8-sig")
+        self.assertIn("Contenido", texto)
+        self.assertIn("CREMA A", texto)
+        self.assertNotIn("CREMA B", texto)
+
+    def test_reportes_sin_permisos_se_deniega(self):
+        self.client.force_login(crear_usuario("sinpermisos", superusuario=False))
+        self.assertEqual(self.client.get(reverse("reportes")).status_code, 403)
+
+
+class NormalizarCatalogoComandoTests(TestCase):
+    def test_simulacion_no_guarda_y_aplicar_si(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from .models import Producto, UnidadMedida
+
+        g = UnidadMedida.objects.create(nombre="Gramo", simbolo="g")
+        marca = Marca.objects.create(nombre="Etniker")
+        p1 = crear_producto("Tratamiento Caribe 1KL", marca=marca, contenido_neto=1000, unidad_medida=g)
+        p2 = crear_producto("TRATAMIENTO CARIBE", marca=marca, contenido_neto=1000, unidad_medida=g)
+        salida = StringIO()
+        call_command("normalizar_catalogo", stdout=salida)
+        p1.refresh_from_db()
+        self.assertEqual(p1.nombre, "Tratamiento Caribe 1KL")
+        self.assertIn("Posible duplicado", salida.getvalue())
+        call_command("normalizar_catalogo", "--aplicar", "--quitar-contenido-del-nombre", stdout=StringIO())
+        p1.refresh_from_db()
+        self.assertEqual((p1.nombre, p1.contenido_neto, p1.unidad_medida.simbolo), ("TRATAMIENTO CARIBE", 1, "kg"))
+        self.assertEqual(Marca.objects.get().nombre, "ETNIKER")

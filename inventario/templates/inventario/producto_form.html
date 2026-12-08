@@ -32,6 +32,7 @@
                 {% if campo.name == 'codigo_fabricante_inicial' %}</div>{% endif %}
             {% endfor %}
 
+            <datalist id="lista-subcategorias">{% for sc in form.subcategorias_existentes %}<option value="{{ sc }}">{% endfor %}</datalist>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
                 <a href="{% if next_url %}{{ next_url }}{% else %}{% url 'producto_list' %}{% endif %}" class="btn-secondary">Cancelar</a>
                 <button type="submit" class="btn-primary">Guardar</button>

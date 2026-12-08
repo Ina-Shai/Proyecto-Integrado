@@ -7,11 +7,9 @@
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
         <div>
             <h1 style="margin-bottom: 4px;">Historial de movimientos</h1>
-            <p class="muted" style="margin: 0;">Consulta y exporta las entradas y salidas registradas.</p>
+            <p class="muted" style="margin: 0;">Consulta las entradas y salidas registradas.</p>
         </div>
-        <a href="{% url 'exportar_historial_movimientos' %}?{{ filtros_query }}" class="btn-primary">
-            Exportar CSV
-        </a>
+        <a href="{% url 'reportes' %}" class="btn-secondary">Descargar reportes</a>
     </div>
 
     <div class="panel" style="margin-bottom: 16px;">

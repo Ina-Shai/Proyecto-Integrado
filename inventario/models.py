@@ -259,6 +259,7 @@ class Producto(models.Model):
         UnidadMedida, on_delete=models.PROTECT, related_name="productos", verbose_name="Unidad de medida",
         null=True, blank=True,
     )
+    subcategoria = models.CharField(max_length=80, blank=True, verbose_name="Subcategoría")
     formato = models.CharField(max_length=50, blank=True, verbose_name="Formato")
     contenido_neto = models.DecimalField(
         max_digits=10, decimal_places=2, null=True, blank=True, verbose_name="Contenido neto"
@@ -307,6 +308,13 @@ class Producto(models.Model):
         return f"{self.codigo} - {self.nombre}"
 
     # El stock y el estado se calculan desde los saldos; no se guardan.
+    @property
+    def contenido_texto(self):
+        from .contenido import texto_contenido
+
+        simbolo = self.unidad_medida.simbolo if self.unidad_medida_id else ""
+        return texto_contenido(self.contenido_neto, simbolo, self.formato)
+
     @property
     def stock(self):
         if hasattr(self, "stock_total"):

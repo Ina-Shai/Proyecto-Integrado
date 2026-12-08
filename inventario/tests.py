@@ -365,7 +365,7 @@ class ProductoPantallaTests(TestCase):
             "stock_minimo": 5, "esta_activo": "on",
         })
         self.assertRedirects(respuesta, reverse("producto_list"))
-        self.assertEqual(Producto.objects.get(nombre="Crema de peinar").codigo, "ETN-001")
+        self.assertEqual(Producto.objects.get(nombre="CREMA DE PEINAR").codigo, "ETN-001")
 
     def test_la_lista_pagina_de_a_25(self):
         for i in range(30):
@@ -376,6 +376,6 @@ class ProductoPantallaTests(TestCase):
     def test_crear_marca_genera_codigo(self):
         respuesta = self.client.post(reverse("marca_create"), {"nombre": "Skala"})
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(Marca.objects.get(nombre="Skala").codigo, "SKA")
+        self.assertEqual(Marca.objects.get(nombre="SKALA").codigo, "SKA")
         respuesta = self.client.post(reverse("marca_create"), {"nombre": "skala"})
         self.assertContains(respuesta, "Ya existe una marca")

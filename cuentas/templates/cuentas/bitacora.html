@@ -11,7 +11,6 @@
             <p class="muted">Historial de acciones realizadas en usuarios, permisos y grupos.</p>
         </div>
         <a href="{% url 'gestion_roles' %}" class="btn-primary">Gestión de usuarios</a>
-        <a href="{% url 'exportar_bitacora' %}?{{ request.GET.urlencode }}" class="btn-quick">⬇ Exportar CSV</a>
     </div>
 
     <form method="get" class="bitacora-filters" style="margin-top:18px;">

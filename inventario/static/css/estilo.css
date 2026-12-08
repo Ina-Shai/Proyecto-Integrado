@@ -1767,3 +1767,14 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
 .ficha-bloque h3 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .ficha-bloque p { margin: 0; white-space: pre-line; line-height: 1.55; }
 @media (max-width: 760px) { .ficha-producto { grid-template-columns: 1fr; } }
+
+/* Casilla de activo/inactivo en el listado de productos */
+.check-activo { width: 20px; height: 20px; accent-color: var(--accent, #00ac69); cursor: pointer; }
+.check-activo:disabled { cursor: default; opacity: .7; }
+
+/* Página de Reportes */
+.reporte-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.reporte-card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.reporte-card p { margin: 0; }
+.reporte-acciones { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reporte-acciones select, .reporte-acciones input[type="date"] { width: auto; min-width: 150px; }

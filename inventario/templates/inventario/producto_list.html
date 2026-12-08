@@ -12,7 +12,6 @@
         </div>
 
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <span class="descargas"><a href="{% url 'exportar_productos' %}" class="btn-secondary" title="Descargar en Excel">⬇ Excel</a><a href="{% url 'exportar_productos' %}?formato=csv" class="btn-secondary" title="Descargar en CSV">⬇ CSV</a></span>
             {% if perms.inventario.add_producto and perms.inventario.add_movimiento %}<a href="{% url 'importar_planilla' %}" class="btn-secondary">⬆ Importar desde Excel</a>{% endif %}
             <a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>
         </div>
@@ -44,7 +43,7 @@
                 type="text"
                 name="q"
                 value="{{ query }}"
-                placeholder="Buscar por código, nombre o categoría..."
+                placeholder="Buscar por código, nombre, marca o categoría..."
             >
 
             <select name="categoria" aria-label="Filtrar por categoría">
@@ -53,6 +52,13 @@
                     <option value="{{ cat.pk }}" {% if categoria_id == cat.pk|stringformat:"s" %}selected{% endif %}>
                         {{ cat.nombre }}
                     </option>
+                {% endfor %}
+            </select>
+
+            <select name="subcategoria" aria-label="Filtrar por subcategoría">
+                <option value="">Subcategoría</option>
+                {% for sc in subcategorias %}
+                    <option value="{{ sc }}" {% if subcategoria_filtro == sc %}selected{% endif %}>{{ sc }}</option>
                 {% endfor %}
             </select>
 
@@ -87,10 +93,10 @@
                         <th>Código</th>
                         <th>Nombre</th>
                         <th>Categoría</th>
-                        <th>Unidad</th>
+                        <th>Contenido</th>
                         <th>Stock</th>
                         <th>Estado Stock</th>
-                        <th>Activo</th>
+                        <th style="text-align:center;">Activo</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
@@ -100,17 +106,21 @@
                             <td>{{ producto.codigo }}</td>
                             <td>{{ producto.nombre }}</td>
                             <td>{{ producto.categoria.nombre }}</td>
-                            <td>{{ producto.unidad_medida.simbolo }}</td>
+                            <td>{{ producto.contenido_texto }}</td>
                             <td>{{ producto.stock }}</td>
                             <td>
                                 <span class="estado-chip estado-{{ producto.estado }}">{{ producto.get_estado_display }}</span>
                             </td>
-                            <td>
-                                {% if producto.esta_activo %}
-                                    <span class="badge">Activo</span>
-                                {% else %}
-                                    <span class="badge bad">Inactivo</span>
-                                {% endif %}
+                            <td style="text-align:center;">
+                                <form method="POST" action="{% url 'producto_desactivar' producto.pk %}" style="margin:0;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="activo" value="{% if producto.esta_activo %}0{% else %}1{% endif %}">
+                                    <input type="checkbox" class="check-activo" {% if producto.esta_activo %}checked{% endif %}
+                                        {% if not perms.inventario.change_producto %}disabled{% endif %}
+                                        aria-label="{% if producto.esta_activo %}Desactivar{% else %}Activar{% endif %} {{ producto.nombre }}"
+                                        title="{% if producto.esta_activo %}Activo: desmarca para desactivar{% else %}Inactivo: marca para activar{% endif %}"
+                                        onchange="this.disabled = true; this.form.submit();">
+                                </form>
                             </td>
                             <td>
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
@@ -124,16 +134,6 @@
                                         class="btn-secondary"
                                         style="white-space: nowrap; min-width: 92px; text-align: center; justify-content: center;"
                                     >Editar</a>
-                                    <form method="POST" action="{% url 'producto_desactivar' producto.pk %}" style="display: inline-flex; align-items: center; margin: 0;">
-                                        {% csrf_token %}
-                                        <button
-                                            type="submit"
-                                            class="btn-secondary"
-                                            style="white-space: nowrap; min-width: 92px; text-align: center; justify-content: center;"
-                                        >
-                                            {% if producto.esta_activo %}Desactivar{% else %}Activar{% endif %}
-                                        </button>
-                                    </form>
                                 </div>
                             </td>
                         </tr>

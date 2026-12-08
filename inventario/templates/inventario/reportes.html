@@ -1,0 +1,79 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Reportes · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <h1>Reportes</h1>
+    <p class="muted">Descarga la información del sistema para revisarla o archivarla. Excel abre con formato listo para usar; CSV es el formato simple para otros programas.</p>
+
+    {% if puede_productos %}
+    <div class="panel reporte-card">
+        <div>
+            <h2>Catálogo de productos</h2>
+            <p class="muted">Todos los productos con su ficha completa, existencias y estado.</p>
+        </div>
+        <form method="GET" action="{% url 'exportar_productos' %}" class="reporte-acciones">
+            <button type="submit" name="formato" value="xlsx" class="btn-primary">⬇ Excel</button>
+            <button type="submit" name="formato" value="csv" class="btn-secondary">⬇ CSV</button>
+        </form>
+    </div>
+
+    <div class="panel reporte-card">
+        <div>
+            <h2>Inventario</h2>
+            <p class="muted">Existencias totales, en tienda y en peluquería, con el estado de cada una. Puedes acotarlo.</p>
+        </div>
+        <form method="GET" action="{% url 'exportar_inventario' %}" class="reporte-acciones">
+            <select name="categoria" aria-label="Categoría">
+                <option value="">Todas las categorías</option>
+                {% for cat in categorias %}<option value="{{ cat.pk }}">{{ cat.nombre }}</option>{% endfor %}
+            </select>
+            <select name="subcategoria" aria-label="Subcategoría">
+                <option value="">Todas las subcategorías</option>
+                {% for sc in subcategorias %}<option value="{{ sc }}">{{ sc }}</option>{% endfor %}
+            </select>
+            <button type="submit" name="formato" value="xlsx" class="btn-primary">⬇ Excel</button>
+            <button type="submit" name="formato" value="csv" class="btn-secondary">⬇ CSV</button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if puede_lotes %}
+    <div class="panel reporte-card">
+        <div>
+            <h2>Lotes</h2>
+            <p class="muted">Cada lote con su vencimiento, estado y dónde está guardado.</p>
+        </div>
+        <form method="GET" action="{% url 'exportar_lotes' %}" class="reporte-acciones">
+            <button type="submit" name="formato" value="xlsx" class="btn-primary">⬇ Excel</button>
+            <button type="submit" name="formato" value="csv" class="btn-secondary">⬇ CSV</button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if puede_mov %}
+    <div class="panel reporte-card">
+        <div>
+            <h2>Historial de movimientos</h2>
+            <p class="muted">Entradas, salidas y traslados, con quién los registró. Opcionalmente, un rango de fechas. Solo CSV.</p>
+        </div>
+        <form method="GET" action="{% url 'exportar_historial_movimientos' %}" class="reporte-acciones">
+            <label>Desde <input type="date" name="fecha_desde"></label>
+            <label>Hasta <input type="date" name="fecha_hasta"></label>
+            <button type="submit" class="btn-secondary">⬇ CSV</button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if puede_bitacora %}
+    <div class="panel reporte-card">
+        <div>
+            <h2>Bitácora de auditoría</h2>
+            <p class="muted">Acciones realizadas sobre usuarios, permisos y parámetros. Solo administradoras. Solo CSV.</p>
+        </div>
+        <form method="GET" action="{% url 'exportar_bitacora' %}" class="reporte-acciones">
+            <button type="submit" class="btn-secondary">⬇ CSV</button>
+        </form>
+    </div>
+    {% endif %}
+{% endblock %}

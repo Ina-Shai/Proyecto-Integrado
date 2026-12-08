@@ -5,7 +5,7 @@
 {% block content %}
     <p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver a gestión de usuarios</a></p>
     <h1>Parámetros del sistema</h1>
-    <p class="muted">Define con cuántos días de anticipación el sistema avisa que un lote está por vencer.</p>
+    <p class="muted">El sistema emite <strong>tres avisos</strong> por cada lote que se acerca a su vencimiento, a medida que se acerca la fecha: uno temprano, uno intermedio y uno urgente. Aquí defines a cuántos días de vencer se activa cada uno.</p>
 
     <div class="panel" style="max-width: 640px;">
         <form method="POST">

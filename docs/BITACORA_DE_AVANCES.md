@@ -126,3 +126,15 @@ Parámetros configurables de alertas y menú de módulos activos, uso de la Bit�
 - Las alertas, el inicio, el inventario y los lotes usan los plazos configurados; los textos se generan según los días (por defecto quedan idénticos a los anteriores).
 - Pruebas: 181 en total, todas OK (evidencia: `docs/evidencias/2026-12-07_pruebas_parametros.txt`).
 - Menú de módulos: no requiere cambios por ahora; el menú lateral solo muestra los módulos construidos. Talleres se agregará cuando se defina con Sandra.
+
+## A18 — Catálogo ordenado: mayúsculas, contenido, subcategoría y reportes (8/12/2026)
+- Aclaración de Parámetros: el sistema emite los tres avisos (30, 90 y 150 días por defecto); los textos del formulario se reescribieron para que no parezca un orden de prioridades.
+- Nombres, marcas, categorías, subcategorías y formatos se guardan en MAYÚSCULAS (formulario e importación de Excel).
+- Contenido normalizado: 1000 g se guarda como 1 kg (y 1500 ml como 1,5 l). Detección de duplicados por nombre + marca + contenido, ignorando mayúsculas, tildes, unidades equivalentes y el contenido escrito dentro del nombre ("… 1KL").
+- Nuevo campo Subcategoría (migración 0025) con filtro en Productos e Inventario.
+- Columnas Categoría y Contenido (ej. "300 ml (envase)") en los tres inventarios; en Productos la columna Unidad pasó a Contenido.
+- Activar/desactivar productos con una casilla en el listado (mismos mensajes).
+- Nueva sección Reportes en el menú (Excel y CSV de catálogo, inventario, lotes; CSV de historial y bitácora). Se retiraron los botones CSV de las listas.
+- Comando `python manage.py normalizar_catalogo` (simulación por defecto; `--aplicar` guarda; `--quitar-contenido-del-nombre`) para ordenar datos ya cargados y avisar posibles duplicados.
+- Planilla de carga inicial depurada: nombres sin contenido, en mayúsculas, columna subcategoria; revisión sin errores (99 productos, 0 duplicados).
+- Pruebas: 192 en total, todas OK.
