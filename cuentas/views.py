@@ -22,6 +22,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.encoding import force_str
 from django.utils.text import slugify
+from django.db.models import CharField
+from django.db.models.functions import Cast
 from django.utils import timezone
 from django.utils.http import (
     urlsafe_base64_decode,
@@ -532,16 +534,17 @@ def crear_usuario_view(request):
                     last_name=datos["apellidos"],
                     is_active=datos["activo"],
                 )
-                usuario.set_unusable_password()
+                usuario.set_password(datos["password1"])
                 usuario.save(
                     update_fields=("password", "is_active")
                 )
                 usuario.groups.add(datos["rol"])
+                # Sin servicio de correo contratado, quien crea la cuenta responde por el correo.
                 Cuenta.objects.create(
                     usuario=usuario,
                     correo=datos["correo"],
                     activa=datos["activo"],
-                    correo_verificado=False,
+                    correo_verificado=True,
                 )
 
             registrar_bitacora(
@@ -560,8 +563,7 @@ def crear_usuario_view(request):
 
             messages.success(
                 request,
-                "Usuario creado exitosamente. "
-                "La verificación por correo quedará pendiente hasta activar el dominio.",
+                "Usuario creado. Ya puede ingresar con su nombre de usuario o correo y la contraseña que definiste.",
             )
             return redirect(f"{reverse('gestion_roles')}?creado={usuario.pk}")
         messages.error(
@@ -1065,16 +1067,52 @@ def _permisos_grupo_disponibles():
     )
 
 
+# Tablas internas del sistema: las gestiona el propio programa, no se asignan a mano.
+MODULOS_TECNICOS_OCULTOS = {
+    ("inventario", "secuencia"),
+    ("inventario", "saldolote"),
+    ("inventario", "sede"),
+    ("inventario", "ubicacion"),
+    ("auth", "permission"),
+}
+NOMBRES_MODULOS_AMIGABLES = {
+    ("inventario", "producto"): "Productos",
+    ("inventario", "lote"): "Lotes de mercadería",
+    ("inventario", "marca"): "Marcas",
+    ("inventario", "categoria"): "Categorías",
+    ("inventario", "unidadmedida"): "Unidades de medida",
+    ("inventario", "movimiento"): "Movimientos de inventario",
+    ("auth", "user"): "Usuarios",
+    ("auth", "group"): "Grupos",
+}
+ORDEN_APLICACIONES = {"inventario": 0, "auth": 1, "cuentas": 2}
+
+
 def _contexto_matriz_permisos_grupo(form):
     campo = form["permisos"]
     seleccionados = {str(valor) for valor in (campo.value() or [])}
     modulos = {}
-    for permiso in campo.field.queryset:
+    permisos_visibles = [
+        permiso
+        for permiso in campo.field.queryset
+        if (permiso.content_type.app_label, permiso.content_type.model)
+        not in MODULOS_TECNICOS_OCULTOS
+    ]
+    permisos_visibles.sort(
+        key=lambda p: (
+            ORDEN_APLICACIONES.get(p.content_type.app_label, 9),
+            p.content_type.model,
+            p.codename,
+        )
+    )
+    for permiso in permisos_visibles:
         aplicacion = NOMBRES_APLICACIONES_PERMISOS.get(
             permiso.content_type.app_label,
             permiso.content_type.app_label.replace("_", " "),
         ).capitalize()
-        modulo = _nombre_modulo_permiso_es(permiso)
+        modulo = NOMBRES_MODULOS_AMIGABLES.get(
+            (permiso.content_type.app_label, permiso.content_type.model)
+        ) or _nombre_modulo_permiso_es(permiso)
         modulos.setdefault((aplicacion, modulo), []).append(
             {
                 "objeto": permiso,
@@ -1373,9 +1411,7 @@ def _resumir_cambios_bitacora(registro, nombres_roles):
     return resumen or ["Sin diferencias detalladas."]
 
 
-@permission_required("cuentas.view_bitacora", raise_exception=True)
-@require_http_methods(["GET"])
-def bitacora_view(request):
+def _registros_bitacora_filtrados(request):
     registros = (
         Bitacora.objects
         .select_related("ejecutor")
@@ -1405,9 +1441,12 @@ def bitacora_view(request):
         if rol_seleccionado is None:
             registros = registros.none()
         else:
+            # entidad_id es texto; se convierte el id numérico para comparar en PostgreSQL.
             usuarios_con_rol = Usuario.objects.filter(
                 groups=rol_seleccionado.grupo
-            ).values_list("pk", flat=True)
+            ).annotate(pk_texto=Cast("pk", CharField())).values_list(
+                "pk_texto", flat=True
+            )
             valores_rol = (
                 rol_seleccionado.grupo.name,
                 rol_seleccionado.codigo,
@@ -1426,6 +1465,47 @@ def bitacora_view(request):
                     valor_nuevo__rol__in=valores_rol,
                 )
             )
+
+    return registros, roles, accion, usuario_id, rol_id, rol_seleccionado, Usuario
+
+
+@permission_required("cuentas.view_bitacora", raise_exception=True)
+@require_http_methods(["GET"])
+def exportar_bitacora_view(request):
+    """Descarga la bitácora (con los mismos filtros de pantalla) como CSV para Excel."""
+    import csv
+
+    from django.http import HttpResponse
+
+    registros = _registros_bitacora_filtrados(request)[0]
+    nombres_acciones = dict(ACCIONES_BITACORA)
+    respuesta = HttpResponse(content_type="text/csv; charset=utf-8")
+    respuesta["Content-Disposition"] = 'attachment; filename="bitacora_auditoria.csv"'
+    respuesta.write("\ufeff")
+    escritor = csv.writer(respuesta, delimiter=";")
+    escritor.writerow(["Fecha", "Acción", "Ejecutó", "Entidad", "ID", "Valor anterior", "Valor nuevo", "IP"])
+
+    def seguro(valor):
+        texto = str(valor if valor is not None else "")
+        return "'" + texto if texto[:1] in ("=", "+", "-", "@", "\t", "\r") else texto
+
+    for r in registros[:50000]:
+        escritor.writerow([
+            timezone.localtime(r.fecha).strftime("%d/%m/%Y %H:%M:%S"),
+            seguro(nombres_acciones.get(r.accion, r.accion)),
+            seguro(r.ejecutor.get_username() if r.ejecutor else "—"),
+            seguro(r.entidad), seguro(r.entidad_id),
+            seguro(r.valor_anterior), seguro(r.valor_nuevo), r.direccion_ip or "",
+        ])
+    return respuesta
+
+
+@permission_required("cuentas.view_bitacora", raise_exception=True)
+@require_http_methods(["GET"])
+def bitacora_view(request):
+    registros, roles, accion, usuario_id, rol_id, rol_seleccionado, Usuario = (
+        _registros_bitacora_filtrados(request)
+    )
 
     page_obj = Paginator(registros, 25).get_page(request.GET.get("page"))
     nombres_acciones = dict(ACCIONES_BITACORA)

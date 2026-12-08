@@ -3,18 +3,19 @@
 {% block title %}Crear rol · Riza tus Rizos{% endblock %}
 
 {% block content %}
+<p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver</a></p>
 <section class="gestion-page-heading">
     <div>
         <p class="gestion-eyebrow">Riza tus Rizos · Gestión interna</p>
         <h1>Crear rol fijo</h1>
-        <p class="muted">Define un rol del sistema y selecciona sus capacidades desde los permisos existentes.</p>
+        <p class="muted">Crea un rol propio con las acciones que elijas. Úsalo solo si los cinco roles estándar no te sirven.</p>
     </div>
 </section>
 
 <section class="card gestion-group-form-card">
     <div class="gestion-card-heading">
         <h2>Datos y permisos del rol</h2>
-        <p class="muted">Selecciona los permisos con la misma matriz disponible al crear grupos. Se asignarán al rol, no a usuarios individuales.</p>
+        <p class="muted">Marca lo que podrá hacer quien tenga este rol. Los permisos pertenecen al rol, no a una persona.</p>
     </div>
 
     <form method="post" class="role-create-form" novalidate>

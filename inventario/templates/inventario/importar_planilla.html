@@ -1,0 +1,40 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Importar desde Excel · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'producto_list' %}" class="volver-link">← Volver a productos</a></p>
+    <h1>Importar productos y lotes desde Excel</h1>
+    <p class="muted">Sirve para la carga inicial. Usa la planilla con las hojas <strong>Productos</strong> y (opcional) <strong>Lotes</strong>. Primero se revisa sin guardar nada; si todo está bien, se confirma. Repetir la carga no duplica datos.</p>
+
+    <div class="panel" style="max-width: 720px;">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <p>
+                <label for="archivo">Archivo Excel (.xlsx, máximo 5 MB)</label>
+                <input type="file" name="archivo" id="archivo" accept=".xlsx" required>
+            </p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="submit" name="accion" value="revisar" class="btn-secondary">1. Revisar (no guarda)</button>
+                <button type="submit" name="accion" value="importar" class="btn-primary">2. Importar</button>
+            </div>
+        </form>
+    </div>
+
+    {% if resultado %}
+    <div class="panel" style="max-width: 720px; margin-top: 16px;">
+        <h2>{% if confirmado %}Carga terminada{% elif resultado.ok %}Revisión sin errores{% else %}Se encontraron problemas{% endif %} <small class="muted">({{ nombre_archivo }})</small></h2>
+        <ul>
+            <li>Productos nuevos: <strong>{{ resultado.productos_creados }}</strong></li>
+            <li>Productos que ya existían (se omiten): <strong>{{ resultado.productos_existentes }}</strong></li>
+            <li>Lotes con su stock: <strong>{{ resultado.lotes_creados }}</strong>{% if resultado.lotes_repetidos %} · ya cargados antes: {{ resultado.lotes_repetidos }}{% endif %}</li>
+        </ul>
+        {% if resultado.errores %}
+            <p><strong>Corrige estos puntos en el Excel y vuelve a intentarlo. No se guardó nada.</strong></p>
+            <ul>{% for e in resultado.errores %}<li class="campo-error">{{ e }}</li>{% endfor %}</ul>
+        {% elif not confirmado %}
+            <p class="muted">Todo se ve bien. Si quieres cargarlo, elige otra vez el archivo y presiona "2. Importar".</p>
+        {% endif %}
+    </div>
+    {% endif %}
+{% endblock %}

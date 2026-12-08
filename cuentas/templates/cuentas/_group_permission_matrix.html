@@ -12,14 +12,14 @@
                     {% if es_matriz_rol %}
                     Elige los permisos existentes que tendrán los usuarios asignados a este rol.
                     {% else %}
-                    Elige un módulo y marca los permisos que tendrán sus miembros.
+                    Elige una sección (por ejemplo, Productos) y marca lo que sus miembros podrán hacer: ver, agregar o modificar.
                     {% endif %}
                 </p>
             </div>
         </div>
 
         <div class="permission-module-selector">
-            <label for="group-permission-module-select">Módulo</label>
+            <label for="group-permission-module-select">¿Sobre qué quieres dar permisos?</label>
             <select id="group-permission-module-select">
                 {% for modulo in modulos_permisos %}
                 <option
@@ -43,7 +43,7 @@
                 aria-label="Módulo: {{ modulo.nombre }}{% if modulo.aplicacion %} · Aplicación: {{ modulo.aplicacion }}{% endif %}"
             >
                 <div class="permission-module-heading">
-                    <h2>Módulo: {{ modulo.nombre }}</h2>
+                    <h2>{{ modulo.nombre }}</h2>
                     <span
                         class="permission-module-count{% if modulo.seleccionados %} has-selection{% endif %}"
                         data-group-permission-count
@@ -52,7 +52,7 @@
                     </span>
                 </div>
                 {% if modulo.aplicacion %}
-                <p class="muted">Aplicación: {{ modulo.aplicacion }}</p>
+                <p class="muted">Sección: {{ modulo.aplicacion }}</p>
                 {% endif %}
                 {% if modulo.descripcion %}
                 <div class="permission-module-warning" role="note">

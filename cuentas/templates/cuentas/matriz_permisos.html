@@ -3,6 +3,7 @@
 {% block title %}Permisos · {{ rol.nombre_formateado }}{% endblock %}
 
 {% block content %}
+<p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver</a></p>
 <section class="card">
     <h1>Matriz de permisos</h1>
     <p class="muted">{{ rol.nombre_formateado }} · {{ rol.codigo }}</p>
@@ -24,7 +25,7 @@
         {% csrf_token %}
     {% endif %}
         <div class="permission-module-selector">
-            <label for="permission-module-select">Módulo</label>
+            <label for="permission-module-select">¿Sobre qué quieres dar permisos?</label>
             <select id="permission-module-select">
                 {% for clave, permisos_modulo in modulos %}
                 <option value="{{ forloop.counter0 }}">{{ clave.0 }} · {{ clave.1 }}</option>

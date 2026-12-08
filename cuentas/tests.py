@@ -223,7 +223,7 @@ class BitacoraTests(TestCase):
         self.assertContains(response, "Usuario afectado:")
         self.assertContains(
             response,
-            "Rol: Operador / Analista Funcional → Auditor / Control Interno",
+            "Rol: Operador → Auditor",
         )
         self.assertContains(response, "Estado: Activo → Inactivo")
 
@@ -1317,7 +1317,7 @@ class GestionUsuariosTests(TestCase):
         )
         self.assertContains(response, "gestion-user-name")
         self.assertContains(response, "gestion-link-button")
-        self.assertContains(response, "Solo lectura")
+        self.assertContains(response, "Cuenta protegida")
         self.assertNotContains(
             response,
             f'href="{reverse("editar_usuario", args=(self.admin.pk,))}"',

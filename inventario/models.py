@@ -6,6 +6,7 @@ from django.db import models, transaction
 from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
+import re
 import unicodedata
 from datetime import date
 
@@ -43,6 +44,18 @@ class UnidadMedida(models.Model):
     def __str__(self):
         return f"{self.nombre} ({self.simbolo})"
 
+
+
+def normalizar_nombre(texto):
+    """Forma comparable de un nombre: sin tildes, en minúsculas y sin símbolos ni espacios repetidos.
+
+    "Shampoo  LOREnzo. Rivera" y "shampoo lorenzo rivera" dan el mismo resultado,
+    así se detectan duplicados que solo difieren en el formato.
+    """
+    sin_tildes = "".join(
+        c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)
+    )
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sin_tildes.lower()).split())
 
 
 class Sede(models.Model):

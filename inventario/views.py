@@ -1,14 +1,15 @@
 import csv
 from datetime import timedelta
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Case, CharField, F, Q, Sum, Value, When
 from django.db.models.functions import Coalesce
-from django.http import HttpResponseBadRequest, StreamingHttpResponse
+from django.http import HttpResponseBadRequest, JsonResponse, StreamingHttpResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -235,9 +236,79 @@ class ProductoCreateView(PermissionRequiredMixin, CreateView):
     template_name = 'inventario/producto_form.html'
     success_url = reverse_lazy('producto_list')
 
+    def _volver_a(self):
+        destino = self.request.POST.get('next') or self.request.GET.get('next')
+        if destino and url_has_allowed_host_and_scheme(
+            destino, allowed_hosts={self.request.get_host()}, require_https=self.request.is_secure()
+        ):
+            return destino
+        return None
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto['next_url'] = self._volver_a() or ''
+        contexto['puede_crear_categoria'] = self.request.user.has_perm('inventario.add_categoria')
+        contexto['puede_crear_marca'] = self.request.user.has_perm('inventario.add_marca')
+        contexto['puede_registrar_stock'] = self.request.user.has_perm('inventario.add_movimiento')
+        return contexto
+
     def form_valid(self, form):
-        messages.success(self.request, "Producto registrado exitosamente.")
-        return super().form_valid(form)
+        datos = form.cleaned_data
+        cantidad = datos.get('stock_inicial')
+        if cantidad and not self.request.user.has_perm('inventario.add_movimiento'):
+            raise PermissionDenied
+        try:
+            with transaction.atomic():
+                self.object = form.save()
+                if cantidad:
+                    registrar_entrada_con_lote(
+                        producto=self.object,
+                        cantidad=cantidad,
+                        destino=datos['ubicacion_inicial'],
+                        responsable=self.request.user,
+                        motivo=Movimiento.Motivo.APERTURA,
+                        fecha_vencimiento=datos.get('vencimiento_inicial'),
+                        codigo_fabricante=datos.get('codigo_fabricante_inicial') or '',
+                    )
+        except ValidationError as exc:
+            _agregar_errores_a_form(self.request, form, exc)
+            return self.form_invalid(form)
+        if cantidad:
+            messages.success(self.request, "Producto registrado con su stock inicial.")
+        else:
+            messages.success(self.request, "Producto registrado exitosamente.")
+        return redirect(self.get_success_url())
+
+    def get_success_url(self):
+        destino = self._volver_a()
+        if destino:
+            separador = '&' if '?' in destino else '?'
+            return f"{destino}{separador}producto={self.object.pk}"
+        return str(self.success_url)
+
+
+def _crear_nombre_rapido(request, formulario, permiso):
+    """Alta rápida (categoría o marca) desde un desplegable; responde JSON."""
+    if not request.user.has_perm(permiso):
+        return JsonResponse({'error': 'No tienes permiso para esta acción.'}, status=403)
+    form = formulario(request.POST)
+    if not form.is_valid():
+        return JsonResponse({'error': ' '.join(form.errors.get('nombre', ['Dato no válido.']))}, status=400)
+    objeto = form.save()
+    return JsonResponse({'id': objeto.pk, 'nombre': objeto.nombre})
+
+
+@login_required
+@require_POST
+def categoria_rapida_view(request):
+    return _crear_nombre_rapido(request, CategoriaForm, 'inventario.add_categoria')
+
+
+@login_required
+@require_POST
+def marca_rapida_view(request):
+    return _crear_nombre_rapido(request, MarcaForm, 'inventario.add_marca')
+
 
 # 2.1 Registro de Lotes (alta de mercadería: crea el lote y su entrada)
 class LotesCreateView(PermissionRequiredMixin, View):
@@ -246,7 +317,10 @@ class LotesCreateView(PermissionRequiredMixin, View):
     template_name = 'inventario/formulario_lote.html'
 
     def get(self, request):
-        form = LoteNuevoForm(initial={'destino': Ubicacion.objects.filter(tipo=Ubicacion.Tipo.VENTA, activa=True).first()})
+        form = LoteNuevoForm(initial={
+            'destino': Ubicacion.objects.filter(tipo=Ubicacion.Tipo.VENTA, activa=True).first(),
+            'producto': request.GET.get('producto') or None,
+        })
         return render(request, self.template_name, {'form': form, 'es_alta': True})
 
     def post(self, request):
@@ -799,3 +873,25 @@ def exportar_historial_movimientos_view(request):
         f'attachment; filename="historial_movimientos_{timezone.localdate().isoformat()}.csv"'
     )
     return response
+
+@login_required
+def importar_planilla_view(request):
+    """Carga inicial de productos y lotes desde un Excel: primero se revisa, luego se confirma."""
+    if not (request.user.has_perm("inventario.add_producto") and request.user.has_perm("inventario.add_movimiento")):
+        raise PermissionDenied
+    from .importacion import importar_planilla
+
+    contexto = {}
+    if request.method == "POST":
+        archivo = request.FILES.get("archivo")
+        if archivo is None or not archivo.name.lower().endswith(".xlsx"):
+            messages.error(request, "Elige un archivo Excel (.xlsx).")
+        elif archivo.size > 5 * 1024 * 1024:
+            messages.error(request, "El archivo supera los 5 MB.")
+        else:
+            confirmar = request.POST.get("accion") == "importar"
+            resultado = importar_planilla(archivo, request.user, solo_revisar=not confirmar)
+            contexto = {"resultado": resultado, "confirmado": confirmar and resultado.ok, "nombre_archivo": archivo.name}
+            if confirmar and resultado.ok:
+                messages.success(request, "Carga terminada.")
+    return render(request, "inventario/importar_planilla.html", contexto)

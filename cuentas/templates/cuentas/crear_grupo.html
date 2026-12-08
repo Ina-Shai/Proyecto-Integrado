@@ -3,18 +3,19 @@
 {% block title %}Crear grupo · Riza tus Rizos{% endblock %}
 
 {% block content %}
+<p><a href="{% url 'grupos' %}" class="volver-link">← Volver</a></p>
 <section class="gestion-page-heading">
     <div>
         <p class="gestion-eyebrow">Riza tus Rizos · Gestión interna</p>
         <h1>Crear grupo</h1>
-        <p class="muted">Organiza usuarios existentes sin cambiar sus roles del sistema.</p>
+        <p class="muted">Reúne personas existentes en un grupo de trabajo. No cambia el rol de nadie.</p>
     </div>
 </section>
 
 <section class="card gestion-group-form-card">
     <div class="gestion-card-heading">
         <h2>Datos y permisos del grupo</h2>
-        <p class="muted">Configura los permisos y miembros sin cambiar sus roles del sistema.</p>
+        <p class="muted">Elige qué permisos adicionales tendrá el grupo y quiénes lo integran.</p>
     </div>
 
     <form method="post" novalidate>

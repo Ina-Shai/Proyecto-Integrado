@@ -128,6 +128,17 @@ class CrearUsuarioForm(forms.Form):
         label="Rol",
         empty_label="Selecciona un rol",
     )
+    password1 = forms.CharField(
+        label="Contraseña inicial",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text="Mínimo 8 caracteres, no solo números. Entrégasela a la persona para su primer ingreso.",
+    )
+    password2 = forms.CharField(
+        label="Repite la contraseña",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
     activo = forms.BooleanField(
         required=False,
         initial=True,
@@ -183,9 +194,24 @@ class CrearUsuarioForm(forms.Form):
 
         if get_user_model().objects.filter(username__iexact=username).exists():
             raise ValidationError(
-                "El nombre de usuario no está disponible o contiene caracteres no permitidos."
+                "Ese nombre de usuario ya está en uso. Prueba con otro (por ejemplo, nombre.apellido)."
             )
         return username
+
+    def clean(self):
+        datos = super().clean()
+        clave1, clave2 = datos.get("password1"), datos.get("password2")
+        if clave1 and clave2:
+            if clave1 != clave2:
+                self.add_error("password2", "Las contraseñas no coinciden.")
+            else:
+                from django.contrib.auth.password_validation import validate_password
+
+                try:
+                    validate_password(clave1)
+                except ValidationError as exc:
+                    self.add_error("password1", exc)
+        return datos
 
 
 class EditarUsuarioForm(forms.Form):

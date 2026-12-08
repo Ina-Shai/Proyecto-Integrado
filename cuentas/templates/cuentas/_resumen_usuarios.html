@@ -1,7 +1,7 @@
 <section class="card gestion-summary-card">
     <div class="gestion-card-heading">
         <h2>Resumen</h2>
-        <p class="muted">Cuentas registradas en el sistema</p>
+        <p class="muted">Cuentas creadas en el sistema</p>
     </div>
 
     <div class="gestion-summary-stats">
@@ -19,7 +19,7 @@
         </div>
     </div>
 
-    <h3>Usuarios por rol fijo</h3>
+    <h3>Personas por rol</h3>
     <ul class="gestion-role-counts">
         {% for rol in roles_resumen %}
         <li><span>{{ rol.nombre }}</span><strong>{{ rol.total }}</strong></li>

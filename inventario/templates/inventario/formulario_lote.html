@@ -3,7 +3,7 @@
 {% block title %}Formulario de Lote · Riza tus Rizos{% endblock %}
 
 {% block content %}
-
+    <p><a href="{% url 'lotes' %}" class="volver-link">← Volver a lotes</a></p>
     {% if es_alta %}
         <h1>Registrar mercadería recibida</h1>
         <p class="muted">Se crea el lote con su número automático y se suma la cantidad a la ubicación elegida.</p>
@@ -16,7 +16,15 @@
     <form method="POST">
         {% csrf_token %}
         {% if es_alta %}{{ form.submission_key }}{% endif %}
-        {{ form.as_p }}
+        {{ form.non_field_errors }}
+        {% for campo in form.visible_fields %}
+            <p>
+                {{ campo.label_tag }}
+                {{ campo }}
+                {% if campo.help_text %}<small class="muted">{{ campo.help_text }}</small>{% endif %}
+                {% for error in campo.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
+            </p>
+        {% endfor %}
 
         {% if form.instance.pk and form.instance.fecha_vencimiento %}
             <div style="margin-top: 8px; margin-bottom: 16px;">
@@ -44,4 +52,20 @@
         </div>
     </form>
 </div>
+{% if es_alta and perms.inventario.add_producto %}
+<script>
+(() => {
+    const select = document.getElementById('id_producto');
+    if (!select) { return; }
+    const opcion = new Option('➕ Nuevo producto…', '__nuevo__');
+    opcion.className = 'opcion-nueva';
+    select.insertBefore(opcion, select.options[1] || null);
+    select.addEventListener('change', () => {
+        if (select.value === '__nuevo__') {
+            window.location.href = "{% url 'producto_create' %}?next=" + encodeURIComponent("{% url 'lotes_create' %}");
+        }
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

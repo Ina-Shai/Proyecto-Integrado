@@ -15,6 +15,7 @@ from .views import (
     logout_view,
     matriz_permisos_view,
     bitacora_view,
+    exportar_bitacora_view,
     verify_email_view,
 )
 
@@ -55,6 +56,11 @@ urlpatterns = [
         'administracion/roles/<int:pk>/permisos/',
         matriz_permisos_view,
         name='matriz_permisos',
+    ),
+    path(
+        'administracion/bitacora/exportar/',
+        exportar_bitacora_view,
+        name='exportar_bitacora',
     ),
     path(
         'administracion/bitacora/',

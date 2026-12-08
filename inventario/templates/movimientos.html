@@ -3,6 +3,7 @@
 {% block title %}Movimientos · Riza tus Rizos{% endblock %}
 
 {% block content %}
+    <p><a href="{% url 'inicio' %}" class="volver-link">← Volver al inicio</a></p>
 
     <style>
     .combobox-wrap {
@@ -11,8 +12,13 @@
     }
     .combobox-input {
         width: 100%;
-        padding: 8px;
+        padding: 12px;
         box-sizing: border-box;
+        border: 1px solid var(--input-border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 14px;
     }
     .combobox-menu {
         position: absolute;
@@ -22,10 +28,10 @@
         max-height: 220px;
         overflow-y: auto;
         z-index: 40;
-        border: 1px solid rgba(148, 163, 184, 0.35);
+        border: 1px solid var(--input-border);
         border-radius: 8px;
-        background: var(--panel-bg, var(--card-bg, #111827));
-        color: inherit;
+        background: var(--surface);
+        color: var(--ink);
         box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
     }
     .combobox-item {
@@ -35,7 +41,7 @@
     }
     .combobox-item:hover,
     .combobox-item.is-active {
-        background: rgba(16, 185, 129, 0.18);
+        background: var(--hover-bg);
     }
     .combobox-empty {
         padding: 8px 10px;
@@ -45,12 +51,12 @@
     </style>
 
     <h1>Movimientos de Inventario</h1>
-    <p class="muted">Registro de entradas, salidas y traslados entre ubicaciones.</p>
+    <p class="muted">Registra entradas, salidas y traslados. Para mercadería nueva usa <a href="{% url 'lotes_create' %}">Registrar mercadería</a>.</p>
 
     <div class="panel" style="margin-bottom: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
             <h2>Registrar movimiento</h2>
-            <a href="{% url 'historial_movimientos' %}" class="btn-secondary">Consultar historial completo</a>
+            <a href="{% url 'historial_movimientos' %}" class="btn-primary">Consultar historial completo</a>
         </div>
         <p class="muted">Usuario responsable: {{ request.user.get_username }}</p>
 
@@ -66,10 +72,10 @@
             {% csrf_token %}
             {{ movimiento_form.submission_key }}
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div class="form-grid-2">
                 <div>
-                    <label for="id_tipo">Tipo</label><br>
-                    <select name="tipo" id="id_tipo" required style="width: 100%; padding: 8px;">
+                    <label for="id_tipo">Tipo</label>
+                    <select name="tipo" id="id_tipo" required>
                         <option value="entrada" {% if tipo_movimiento == 'entrada' %}selected{% endif %}>Entrada (+)</option>
                         <option value="salida" {% if tipo_movimiento == 'salida' %}selected{% endif %}>Salida (-)</option>
                         <option value="traslado" {% if tipo_movimiento == 'traslado' %}selected{% endif %}>Traslado entre ubicaciones</option>
@@ -77,7 +83,7 @@
                 </div>
 
                 <div>
-                    <label for="id_producto_buscar">Producto</label><br>
+                    <label for="id_producto_buscar">Producto</label>
                     <select name="producto" id="id_producto" required style="display: none;">
                         <option value="">Selecciona un producto...</option>
                         {% for producto in productos %}
@@ -88,12 +94,12 @@
                     </select>
                     <div class="combobox-wrap" data-select-id="id_producto" data-placeholder="Buscar o elegir producto..."></div>
                     {% for error in movimiento_form.producto.errors %}
-                        <small style="color: #b91c1c;">{{ error }}</small>
+                        <small class="campo-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
                 <div>
-                    <label for="id_lote_buscar">Lote</label><br>
+                    <label for="id_lote_buscar">Lote</label>
                     <select name="lote" id="id_lote" required style="display: none;">
                         <option value="">Selecciona un lote...</option>
                         {% for lote in lotes %}
@@ -108,13 +114,13 @@
                     </select>
                     <div class="combobox-wrap" data-select-id="id_lote" data-placeholder="Buscar o elegir lote..."></div>
                     {% for error in movimiento_form.lote.errors %}
-                        <small style="color: #b91c1c;">{{ error }}</small>
+                        <small class="campo-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
                 <div>
-                    <label for="id_motivo">Motivo</label><br>
-                    <select name="motivo" id="id_motivo" required style="width: 100%; padding: 8px;">
+                    <label for="id_motivo">Motivo</label>
+                    <select name="motivo" id="id_motivo" required>
                         <option value="" {% if not movimiento_form.motivo.value %}selected{% endif %}>Selecciona un motivo...</option>
                         <optgroup label="Motivos de entrada" data-tipo="entrada">
                             {% for valor, etiqueta in motivos_entrada %}
@@ -133,49 +139,49 @@
                         </optgroup>
                     </select>
                     {% for error in movimiento_form.motivo.errors %}
-                        <small style="color: #b91c1c;">{{ error }}</small>
+                        <small class="campo-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
                 <div>
-                    <label for="id_cantidad">Cantidad</label><br>
-                    <input type="number" name="cantidad" id="id_cantidad" min="1" value="{{ movimiento_form.cantidad.value|default:'' }}" required style="width: 100%; padding: 8px;">
+                    <label for="id_cantidad">Cantidad</label>
+                    <input type="number" name="cantidad" id="id_cantidad" min="1" value="{{ movimiento_form.cantidad.value|default:'' }}" required>
                     {% for error in movimiento_form.cantidad.errors %}
-                        <small style="color: #b91c1c;">{{ error }}</small>
+                        <small class="campo-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
                 <div id="campo-origen">
-                    <label for="id_origen">Ubicación de origen</label><br>
-                    <select name="origen" id="id_origen" style="width: 100%; padding: 8px;">
+                    <label for="id_origen">Ubicación de origen</label>
+                    <select name="origen" id="id_origen">
                         <option value="">Selecciona...</option>
                         {% for u in ubicaciones %}
                             <option value="{{ u.pk }}" {% if movimiento_form.origen.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
                         {% endfor %}
                     </select>
-                    {% for error in movimiento_form.origen.errors %}<small style="color: #b91c1c;">{{ error }}</small>{% endfor %}
+                    {% for error in movimiento_form.origen.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
                 </div>
 
                 <div id="campo-destino">
-                    <label for="id_destino">Ubicación de destino</label><br>
-                    <select name="destino" id="id_destino" style="width: 100%; padding: 8px;">
+                    <label for="id_destino">Ubicación de destino</label>
+                    <select name="destino" id="id_destino">
                         <option value="">Selecciona...</option>
                         {% for u in ubicaciones %}
                             <option value="{{ u.pk }}" {% if movimiento_form.destino.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
                         {% endfor %}
                     </select>
-                    {% for error in movimiento_form.destino.errors %}<small style="color: #b91c1c;">{{ error }}</small>{% endfor %}
+                    {% for error in movimiento_form.destino.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
                 </div>
             </div>
 
-            <div id="campo-sellado" style="margin-bottom: 12px;" hidden>
+            <div id="campo-sellado" class="aviso-campo" hidden>
                 <label>
                     <input type="checkbox" name="confirma_envase_sellado" id="id_confirma_sellado" value="on">
                     Confirmo que el envase está sellado y sin uso (obligatorio al devolver producto a una ubicación de venta)
                 </label>
             </div>
 
-            <div id="campo-observaciones-merma" style="margin-bottom: 12px;" {% if tipo_movimiento != 'salida' or movimiento_form.motivo.value != 'merma' %}hidden{% endif %}>
+            <div id="campo-observaciones-merma" style="margin-top: 12px;" {% if tipo_movimiento != 'salida' or movimiento_form.motivo.value != 'merma' %}hidden{% endif %}>
                 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
                     <label for="id_observaciones">Observaciones de la merma (obligatorias, máx. 300 caracteres)</label>
                     <small id="contador-observaciones" class="muted">0 / 300</small>
@@ -187,15 +193,15 @@
                     maxlength="300"
                     value="{{ movimiento_form.observaciones.value|default:'' }}"
                     placeholder="Describe el motivo de la merma"
-                    style="width: 100%; padding: 8px;"
+                   
                     {% if tipo_movimiento != 'salida' or movimiento_form.motivo.value != 'merma' %}disabled{% else %}required{% endif %}
                 >
                 {% for error in movimiento_form.observaciones.errors %}
-                    <small style="color: #b91c1c;">{{ error }}</small>
+                    <small class="campo-error">{{ error }}</small>
                 {% endfor %}
             </div>
 
-            <button id="btn-guardar-movimiento" type="submit" class="btn-primary">Guardar movimiento</button>
+            <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;"><a href="{% url 'inventario' %}" class="btn-secondary">Cancelar</a><button id="btn-guardar-movimiento" type="submit" class="btn-primary">Guardar movimiento</button></div>
 
             <script>
                 (() => {

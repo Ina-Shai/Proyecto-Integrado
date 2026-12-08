@@ -3,7 +3,11 @@ from datetime import date
 
 from django import forms
 
-from .models import Categoria, Lote, Marca, Movimiento, Producto, Ubicacion, UnidadMedida
+from django.core.validators import MinValueValidator
+
+from .models import (
+    Categoria, Lote, Marca, Movimiento, Producto, Ubicacion, UnidadMedida, normalizar_nombre,
+)
 
 FECHA_VENCIMIENTO_MIN = date(1901, 1, 1)
 FECHA_VENCIMIENTO_MAX = date(2099, 12, 31)
@@ -26,8 +30,15 @@ class LoteNuevoForm(forms.Form):
         widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': MAX_EXISTENCIAS_LOTE}),
     )
     motivo = forms.ChoiceField(
-        choices=[(m.value, m.label) for m in Movimiento.MOTIVOS_ENTRADA if m != Movimiento.Motivo.AJUSTE_INVENTARIO],
+        choices=[(m.value, m.label) for m in Movimiento.MOTIVOS_ENTRADA
+                 if m not in (Movimiento.Motivo.AJUSTE_INVENTARIO, Movimiento.Motivo.DEVOLUCION_REINTEGRACION)],
         initial=Movimiento.Motivo.COMPRA, widget=forms.Select(attrs={'class': 'form-select'}),
+        label="Motivo de la entrada",
+        help_text=(
+            "Compra: mercadería nueva que llegó de un proveedor. "
+            "Saldo inicial: lo que ya tenías antes de usar el sistema. "
+            "Las devoluciones de clientas se registran en Movimientos → Entrada, sobre el lote original."
+        ),
     )
     fecha_vencimiento = forms.DateField(
         required=False, label="Vencimiento (si se conoce)",
@@ -118,8 +129,34 @@ class ProductoForm(forms.ModelForm):
             'esta_activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
+    # Stock inicial opcional: solo al crear. Genera el primer lote y su entrada.
+    stock_inicial = forms.IntegerField(
+        required=False, min_value=1, max_value=MAX_EXISTENCIAS_LOTE, label="Cantidad inicial (opcional)",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'placeholder': 'Unidades que ya tienes'}),
+    )
+    ubicacion_inicial = forms.ModelChoiceField(
+        queryset=Ubicacion.objects.none(), required=False, label="Ubicación del stock inicial",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    vencimiento_inicial = forms.DateField(
+        required=False, label="Vencimiento del lote (si se conoce)",
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={
+            'class': 'form-control', 'type': 'date',
+            'min': FECHA_VENCIMIENTO_MIN.isoformat(), 'max': FECHA_VENCIMIENTO_MAX.isoformat()}),
+    )
+    codigo_fabricante_inicial = forms.CharField(
+        required=False, max_length=100, label="Código del fabricante del lote (opcional)",
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for nombre_campo in ('contenido_neto', 'precio_venta', 'stock_minimo'):
+            self.fields[nombre_campo].validators.append(MinValueValidator(0))
+        self.fields['ubicacion_inicial'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
+        if self.instance.pk:
+            for nombre_campo in ('stock_inicial', 'ubicacion_inicial', 'vencimiento_inicial', 'codigo_fabricante_inicial'):
+                del self.fields[nombre_campo]
         self.fields['marca'].required = False
         self.fields['codigo_barras'].required = False
         self.fields['unidad_medida'].required = False
@@ -131,6 +168,36 @@ class ProductoForm(forms.ModelForm):
     def clean_codigo_barras(self):
         valor = (self.cleaned_data.get('codigo_barras') or '').strip()
         return valor or None
+
+    def clean_nombre(self):
+        return " ".join((self.cleaned_data.get('nombre') or '').split())
+
+    def clean_vencimiento_inicial(self):
+        fecha = self.cleaned_data.get('vencimiento_inicial')
+        if fecha is not None and (fecha < FECHA_VENCIMIENTO_MIN or fecha > FECHA_VENCIMIENTO_MAX):
+            raise forms.ValidationError("Ingresa una fecha de vencimiento entre 01/01/1901 y 31/12/2099.")
+        return fecha
+
+    def clean(self):
+        datos = super().clean()
+        nombre = datos.get('nombre')
+        if nombre:
+            # Mismo nombre + marca + formato + contenido = mismo producto, aunque cambien tildes o mayúsculas.
+            clave = (
+                normalizar_nombre(nombre), datos.get('marca'), normalizar_nombre(datos.get('formato') or ''),
+                datos.get('contenido_neto'),
+            )
+            candidatos = Producto.objects.filter(marca=datos.get('marca'))
+            if self.instance.pk:
+                candidatos = candidatos.exclude(pk=self.instance.pk)
+            for otro in candidatos:
+                if (normalizar_nombre(otro.nombre), otro.marca, normalizar_nombre(otro.formato or ''),
+                        otro.contenido_neto) == clave:
+                    self.add_error('nombre', f"Ya existe este producto ({otro.codigo}). Revisa el listado antes de crearlo de nuevo.")
+                    break
+        if datos.get('stock_inicial') and not datos.get('ubicacion_inicial'):
+            self.add_error('ubicacion_inicial', "Indica dónde está guardado el stock inicial.")
+        return datos
 
 
 class MarcaForm(forms.ModelForm):
@@ -145,12 +212,13 @@ class MarcaForm(forms.ModelForm):
         nombre = (self.cleaned_data.get('nombre') or '').strip()
         if not nombre:
             raise forms.ValidationError("Debes ingresar un nombre para la marca.")
-        existentes = Marca.objects.filter(nombre__iexact=nombre)
+        existentes = Marca.objects.all()
         if self.instance and self.instance.pk:
             existentes = existentes.exclude(pk=self.instance.pk)
-        if existentes.exists():
-            raise forms.ValidationError("Ya existe una marca con este nombre.")
-        return nombre
+        clave = normalizar_nombre(nombre)
+        if any(normalizar_nombre(n) == clave for n in existentes.values_list('nombre', flat=True)):
+            raise forms.ValidationError("Ya existe una marca con este nombre (aunque cambien mayúsculas, tildes o símbolos).")
+        return " ".join(nombre.split())
 
 
 class CategoriaForm(forms.ModelForm):
@@ -172,13 +240,14 @@ class CategoriaForm(forms.ModelForm):
         if not nombre:
             raise forms.ValidationError("Debes ingresar un nombre para la categoría.")
 
-        categorias_existentes = Categoria.objects.filter(nombre__iexact=nombre)
+        categorias_existentes = Categoria.objects.all()
         if self.instance and self.instance.pk:
             categorias_existentes = categorias_existentes.exclude(pk=self.instance.pk)
-        if categorias_existentes.exists():
-            raise forms.ValidationError("Ya existe una categoría con este nombre.")
+        clave = normalizar_nombre(nombre)
+        if any(normalizar_nombre(n) == clave for n in categorias_existentes.values_list('nombre', flat=True)):
+            raise forms.ValidationError("Ya existe una categoría con este nombre (aunque cambien mayúsculas, tildes o símbolos).")
 
-        return nombre
+        return " ".join(nombre.split())
 
 
 class MovimientoForm(forms.Form):

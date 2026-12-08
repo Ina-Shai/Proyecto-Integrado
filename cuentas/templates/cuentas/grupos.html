@@ -3,11 +3,12 @@
 {% block title %}Grupos organizacionales · Riza tus Rizos{% endblock %}
 
 {% block content %}
+<p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver</a></p>
 <section class="card">
     <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
         <div>
             <h1>Gestión de grupos</h1>
-            <p class="muted">Grupos organizacionales, permisos y miembros.</p>
+            <p class="muted">Grupos de trabajo: reúnen personas y pueden darles permisos adicionales a los de su rol.</p>
         </div>
         <div class="gestion-heading-actions">
             <a href="{% url 'crear_grupo' %}" class="btn-primary">+ Crear grupo</a>
@@ -43,7 +44,7 @@
                         <a href="{% url 'miembros_grupo' grupo.pk %}" class="btn-secondary">
                             Ver
                         </a>
-                        <span class="muted">Solo lectura</span>
+                        <span class="muted" title="El grupo de administración no se modifica desde aquí.">🔒 Grupo protegido</span>
                         {% else %}
                         <a href="{% url 'miembros_grupo' grupo.pk %}" class="btn-secondary">
                             Miembros

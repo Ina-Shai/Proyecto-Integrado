@@ -3,8 +3,9 @@
 {% block title %}Alertas · Gestión Interna{% endblock %}
 
 {% block content %}
+    <p><a href="{% url 'inicio' %}" class="volver-link">← Volver al inicio</a></p>
     <h1>Alertas de Vencimiento</h1>
-    <p class="muted">Aviso inicial y atención prioritaria de lotes por vencer (hasta {{ limite_alerta|date:"d/m/Y" }}).</p>
+    <p class="muted">Lotes ya vencidos, sin fecha de vencimiento o que vencen en los próximos 5 meses (hasta el {{ limite_alerta|date:"d/m/Y" }}). Esta fecha se actualiza sola cada día.</p>
 
     <!-- Tarjetas de Resumen -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px;">
@@ -139,7 +140,7 @@
         </div>
 
         <p class="muted" style="font-size: 13px; margin-top: 16px; margin-bottom: 14px;">
-            La fecha se compara con el día de hoy. Un lote vencido, que vence hoy o sin fecha conocida no se puede vender. El sistema nunca registra una merma por sí solo: la decide una persona con los botones de la derecha.
+            Un lote vencido, que vence hoy o sin fecha no se puede vender. Tú decides qué hacer con cada lote: moverlo a la Peluquería (si aún sirve para uso interno) o registrar la merma. El sistema no descuenta nada por sí solo.
         </p>
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 14px 0;">

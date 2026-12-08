@@ -3,20 +3,80 @@
 {% block title %}Formulario de Producto · Riza tus Rizos{% endblock %}
 
 {% block content %}
+    <p><a href="{% if next_url %}{{ next_url }}{% else %}{% url 'producto_list' %}{% endif %}" class="volver-link">← Volver</a></p>
     <h1>{% if form.instance.pk %}Editar Producto{% else %}Nuevo Producto{% endif %}</h1>
-    <p class="muted">Completa los datos del producto en una interfaz cómoda para celular y computador.</p>
+    <p class="muted">Completa los datos del producto. Los campos con lista permiten agregar opciones nuevas sin salir de esta pantalla.</p>
 
     <div class="panel" style="max-width: 640px;">
         <form method="POST">
             {% csrf_token %}
+            {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+            {{ form.non_field_errors }}
             {% if form.instance.pk %}<p><strong>SKU:</strong> {{ form.instance.codigo }} <small class="muted">(generado automáticamente)</small></p>{% else %}<p class="muted">El SKU se genera automáticamente al guardar.</p>{% endif %}
-            {{ form.as_p }}
-            {% if perms.inventario.add_marca %}<p><a href="{% url 'marca_create' %}?next={{ request.get_full_path|urlencode }}">+ Añadir marca</a></p>{% endif %}
+
+            {% for campo in form.visible_fields %}
+                {% if campo.name == 'stock_inicial' %}
+                    <hr style="margin: 20px 0; border: 0; border-top: 1px solid var(--line);">
+                    <h3 style="margin-bottom: 4px;">Stock inicial (opcional)</h3>
+                    <p class="muted" style="margin-top: 0;">Si ya tienes unidades de este producto, regístralas ahora y se crea su primer lote. Si no, déjalo vacío y usa "Registrar mercadería" más adelante.</p>
+                {% endif %}
+                <p>
+                    {{ campo.label_tag }}
+                    {{ campo }}
+                    {% if campo.help_text %}<small class="muted">{{ campo.help_text }}</small>{% endif %}
+                    {% for error in campo.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
+                </p>
+            {% endfor %}
 
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-                <a href="{% url 'producto_list' %}" class="btn-secondary">Cancelar</a>
+                <a href="{% if next_url %}{{ next_url }}{% else %}{% url 'producto_list' %}{% endif %}" class="btn-secondary">Cancelar</a>
                 <button type="submit" class="btn-primary">Guardar</button>
             </div>
         </form>
     </div>
+
+    <script>
+    (() => {
+        const csrf = document.querySelector('input[name=csrfmiddlewaretoken]').value;
+        const NUEVO = '__nuevo__';
+        const configurar = (idCampo, etiqueta, url, permitido) => {
+            const select = document.getElementById(idCampo);
+            if (!select || !permitido) { return; }
+            const opcion = new Option('➕ Añadir ' + etiqueta + '…', NUEVO);
+            opcion.className = 'opcion-nueva';
+            select.insertBefore(opcion, select.options[1] || null);
+            const caja = document.createElement('div');
+            caja.className = 'alta-rapida';
+            caja.hidden = true;
+            caja.innerHTML = '<input type="text" maxlength="100" placeholder="Nombre de la ' + etiqueta + '">' +
+                '<button type="button" class="btn-quick">Agregar</button>' +
+                '<button type="button" class="btn-secondary">Cancelar</button>' +
+                '<small class="campo-error" hidden></small>';
+            select.insertAdjacentElement('afterend', caja);
+            const [entrada, agregar, cancelar, aviso] = caja.querySelectorAll('input, button, small');
+            let anterior = select.value;
+            select.addEventListener('focus', () => { if (select.value !== NUEVO) { anterior = select.value; } });
+            select.addEventListener('change', () => {
+                if (select.value === NUEVO) { caja.hidden = false; entrada.focus(); } else { caja.hidden = true; }
+            });
+            const cerrar = () => { caja.hidden = true; aviso.hidden = true; entrada.value = ''; select.value = anterior || ''; };
+            cancelar.addEventListener('click', cerrar);
+            entrada.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); agregar.click(); } });
+            agregar.addEventListener('click', async () => {
+                aviso.hidden = true;
+                const datos = new URLSearchParams({ nombre: entrada.value });
+                const resp = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: datos });
+                const json = await resp.json().catch(() => ({ error: 'No se pudo guardar.' }));
+                if (!resp.ok) { aviso.textContent = json.error; aviso.hidden = false; return; }
+                const nueva = new Option(json.nombre, json.id, true, true);
+                select.add(nueva, select.options[2] || null);
+                select.value = String(json.id);
+                anterior = select.value;
+                caja.hidden = true; entrada.value = '';
+            });
+        };
+        configurar('id_categoria', 'categoría', "{% url 'categoria_rapida' %}", {% if perms.inventario.add_categoria %}true{% else %}false{% endif %});
+        configurar('id_marca', 'marca', "{% url 'marca_rapida' %}", {% if perms.inventario.add_marca %}true{% else %}false{% endif %});
+    })();
+    </script>
 {% endblock %}

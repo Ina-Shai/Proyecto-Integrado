@@ -11,6 +11,7 @@
     </div>
 </section>
 
+<p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver a gestión de usuarios</a></p>
 <div class="gestion-form-grid">
     <section class="card gestion-user-form-card">
         <div class="gestion-card-heading">
@@ -31,12 +32,14 @@
 
             <div class="gestion-fields-grid">
                 {% for field in form %}
-                    {% if field.name == "nombre" or field.name == "apellidos" or field.name == "correo" or field.name == "username" or field.name == "rol" %}
+                    {% if field.name == "nombre" or field.name == "apellidos" or field.name == "correo" or field.name == "username" or field.name == "rol" or field.name == "password1" or field.name == "password2" %}
                     <div class="gestion-field {% if field.name == 'correo' %}gestion-field-full{% endif %}">
                         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                         {{ field }}
                         {% if field.name == "correo" %}
-                        <small class="muted">Se enviará un correo de verificación al guardar el usuario.</small>
+                        <small class="muted">Se usa para identificar a la persona y para ingresar al sistema.</small>
+                        {% elif field.name == "password1" %}
+                        <small class="muted">{{ field.help_text }}</small>
                         {% elif field.name == "rol" %}
                         <small class="muted">Los roles son fijos. El rol Administrador no se puede asignar desde aquí.</small>
                         {% endif %}

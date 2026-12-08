@@ -52,6 +52,28 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 - **Comprobación:** con `DEBUG=false` y la cabecera del proxy, `/login/` responde 200; sin ella redirige a HTTPS, como corresponde.
 - **Archivos:** `config/settings.py`, `build.sh`, `render.yaml`.
 
+### A10. Ajustes de la revisión del 7 de diciembre (18 observaciones de la Product Owner)
+- **Alta rápida** de categoría y marca dentro del desplegable de Nuevo Producto (opción "➕ Añadir…" con botón de color propio); se quitó el botón suelto "+ Nueva Categoría" de Productos.
+- **Stock inicial opcional** al crear un producto (genera su primer lote y un movimiento "Saldo inicial"). En "Registrar mercadería" el desplegable de producto incluye "➕ Nuevo producto…" y al terminar vuelve al formulario con el producto elegido.
+- **Nombres normalizados**: categorías, marcas y productos se comparan sin tildes, mayúsculas ni símbolos, para evitar duplicados por errores de formato (el nombre se guarda tal cual, sin cambios en la base de datos).
+- **Validaciones**: precio, stock mínimo y contenido neto no admiten negativos (también en el servidor).
+- **Motivos de entrada** explicados bajo el campo (Compra, Devolución/reintegración, Saldo inicial).
+- **Registrar movimiento** rediseñado (columnas, mismos estilos que los otros formularios, colores por tema); botón "Consultar historial completo" con color de cada tema.
+- **Alertas**: encabezado con la fecha calculada cada día y texto de ayuda reescrito en lenguaje cotidiano.
+- **"En terreno"** queda oculta hasta que exista el módulo de talleres (migración 0021).
+- **Gestión de usuarios**: contraseña inicial al crear usuario (el usuario puede ingresar de inmediato), mensaje claro cuando el nombre de usuario ya existe, "Solo lectura" pasa a "Cuenta protegida", botón de Gestión de usuarios con color, exportación de la Bitácora a CSV, módulos de permisos con nombres claros y sin tablas internas.
+- **Botón "Volver"** en las pantallas secundarias de inventario y administración.
+- **Pruebas:** `inventario/test_revision_0712.py` (13 pruebas nuevas). Total 161; quedan solo las 3 fallas previas de cuentas (`docs/evidencias/2026-12-07_pruebas_lote2.txt`).
+
+### A11. Devoluciones, lenguaje de administración, importación y correcciones
+- **Devolución / reintegración** sale de "Registrar mercadería" y queda solo en Movimientos → Entrada, sobre el lote original (así no se crean lotes falsos con fecha desconocida).
+- **Gestión de usuarios**: textos reescritos en lenguaje cotidiano y una tarjeta "¿Qué puede hacer cada rol?". "Solo lectura" de grupos pasa a "Grupo protegido".
+- **Importar desde Excel** (Productos → "Importar desde Excel"): revisa sin guardar y luego confirma; es idempotente (repetir no duplica) y todo-o-nada si hay errores. Probado con la planilla real: 99 productos sin errores. Archivos: `inventario/importacion.py`, `inventario/test_importacion.py`.
+- **Error corregido en Bitácora**: filtrar por rol fallaba en PostgreSQL (comparaba texto con número). Con esto, las 3 fallas previas quedaron resueltas (dos eran este error; la tercera, una prueba con nombres de rol antiguos).
+- **Hito para la documentación final:** la ubicación "En terreno" se creó para talleres fuera del salón y se ocultó hasta que exista ese módulo.
+- **Decisión de correo (para el manual técnico):** sin servicio de correo contratado, el administrador crea la cuenta con contraseña y queda con correo confirmado. Para activar verificación y recuperación se necesita un servicio (por ejemplo Brevo) y un dominio verificado, y completar las variables `EMAIL_*`.
+- **Pruebas:** todas las pruebas pasan (ver `docs/evidencias/2026-12-07_pruebas_lote2.txt`).
+
 ### Resultado de la ejecución al cierre del día
 - **inventario:** 63 pruebas, todas correctas (`docs/evidencias/2026-12-07_pruebas_inventario.txt`).
 - **cuentas:** 85 pruebas, 82 correctas y 3 con falla que ya existían antes de los cambios (dos de Bitácora y una de creación de rol). Están pendientes y no fueron modificadas hoy.

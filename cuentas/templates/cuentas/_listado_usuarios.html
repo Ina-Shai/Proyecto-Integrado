@@ -90,7 +90,7 @@
                     <td>
                         <div class="gestion-row-actions">
                             {% if fila.es_administrador %}
-                            <span class="muted">Solo lectura</span>
+                            <span class="muted" title="Las cuentas de Administrador no se editan desde este panel, para evitar quedarse sin acceso al sistema.">🔒 Cuenta protegida</span>
                             {% else %}
                             <a class="gestion-row-action-link" href="{% url 'editar_usuario' fila.usuario.pk %}">Editar</a>
                             {% endif %}

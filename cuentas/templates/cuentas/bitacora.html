@@ -3,13 +3,15 @@
 {% block title %}Bitácora de auditoría · Riza tus Rizos{% endblock %}
 
 {% block content %}
+<p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver</a></p>
 <section class="card">
     <div style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
         <div>
             <h1>Bitácora de auditoría</h1>
             <p class="muted">Historial de acciones realizadas en usuarios, permisos y grupos.</p>
         </div>
-        <a href="{% url 'gestion_roles' %}" class="btn-secondary">Gestión de usuarios</a>
+        <a href="{% url 'gestion_roles' %}" class="btn-primary">Gestión de usuarios</a>
+        <a href="{% url 'exportar_bitacora' %}?{{ request.GET.urlencode }}" class="btn-quick">⬇ Exportar CSV</a>
     </div>
 
     <form method="get" class="bitacora-filters" style="margin-top:18px;">
