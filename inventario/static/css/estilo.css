@@ -1788,3 +1788,31 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
 /* Enlaces dentro de las tablas */
 .enlace-producto, .enlace-lotes { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
 .enlace-producto:hover, .enlace-lotes:hover { color: var(--accent, #00ac69); border-bottom-style: solid; }
+
+/* Vista móvil: tablas como tarjetas y filtros a todo el ancho */
+@media (max-width: 700px) {
+    .table-wrap { overflow-x: visible; }
+    .tabla-tarjetas, .tabla-tarjetas tbody, .tabla-tarjetas tr, .tabla-tarjetas td { display: block; width: 100%; box-sizing: border-box; }
+    .tabla-tarjetas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .tabla-tarjetas tr {
+        border: 1px solid var(--line, rgba(128,128,128,.28)); border-radius: 12px; padding: 6px 12px; margin-bottom: 12px;
+        background: var(--surface, #fff);
+    }
+    .tabla-tarjetas td {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right !important;
+        padding: 8px 0 !important; border: 0 !important; border-bottom: 1px solid rgba(128,128,128,.15) !important;
+    }
+    .tabla-tarjetas td:last-child { border-bottom: 0 !important; }
+    .tabla-tarjetas td::before {
+        content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: .72rem; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .03em; color: var(--muted, #6b6b6b);
+    }
+    .tabla-tarjetas td.celda-vacia { display: block; text-align: left !important; }
+    .tabla-tarjetas td.celda-vacia::before { display: none; }
+    .tabla-tarjetas td form { justify-content: flex-end; }
+    .tabla-tarjetas td > div { flex-wrap: wrap; justify-content: flex-end; }
+    .panel form[method="GET"] select, .panel form[method="GET"] input[type="text"], .panel form[method="GET"] button,
+    .panel form[method="GET"] .btn-secondary { width: 100% !important; max-width: none !important; min-width: 0 !important; flex: 1 1 100% !important; box-sizing: border-box; text-align: center; justify-content: center; }
+    .reporte-acciones select, .reporte-acciones input[type="date"] { width: 100%; }
+    .panel form select, .panel form input { max-width: 100%; }
+}

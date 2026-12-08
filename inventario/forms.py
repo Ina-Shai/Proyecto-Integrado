@@ -65,6 +65,8 @@ class LoteNuevoForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields['producto'].queryset = Producto.objects.filter(esta_activo=True).order_by('nombre')
         self.fields['destino'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
+        self.fields['producto'].empty_label = "Selecciona un producto"
+        self.fields['destino'].empty_label = "Selecciona la ubicación"
 
     def clean_fecha_vencimiento(self):
         fecha = self.cleaned_data.get('fecha_vencimiento')
@@ -180,6 +182,7 @@ class ProductoForm(forms.ModelForm):
         for nombre_campo in ('contenido_neto', 'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria'):
             self.fields[nombre_campo].validators.append(MinValueValidator(0))
         self.fields['ubicacion_inicial'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
+        self.fields['ubicacion_inicial'].empty_label = "Selecciona la ubicación"
         if self.instance.pk:
             for nombre_campo in ('stock_inicial', 'ubicacion_inicial', 'vencimiento_inicial', 'codigo_fabricante_inicial'):
                 del self.fields[nombre_campo]
@@ -187,6 +190,9 @@ class ProductoForm(forms.ModelForm):
             Producto.objects.exclude(subcategoria='').order_by('subcategoria')
             .values_list('subcategoria', flat=True).distinct()
         )
+        self.fields['marca'].empty_label = "Selecciona una marca (opcional)"
+        self.fields['categoria'].empty_label = "Selecciona una categoría"
+        self.fields['unidad_medida'].empty_label = "Selecciona la unidad"
         self.fields['marca'].required = False
         self.fields['stock_minimo_peluqueria'].required = False
         self.fields['stock_minimo'].help_text = "Avisar cuando queden menos de estas unidades en tienda."

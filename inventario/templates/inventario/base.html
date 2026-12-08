@@ -278,5 +278,22 @@
             scheduleIdleLogout(lastRequestAt);
         })();
     </script>
+
+    <script>
+    // En pantallas angostas cada fila de las tablas se muestra como una tarjeta: cada dato lleva el título de su columna.
+    (() => {
+        document.querySelectorAll(".table-wrap table").forEach((tabla) => {
+            const titulos = Array.from(tabla.querySelectorAll("thead th")).map((th) => th.textContent.trim());
+            if (!titulos.length) { return; }
+            tabla.classList.add("tabla-tarjetas");
+            tabla.querySelectorAll("tbody tr").forEach((fila) => {
+                Array.from(fila.children).forEach((celda, i) => {
+                    if (celda.colSpan > 1) { celda.classList.add("celda-vacia"); return; }
+                    if (titulos[i]) { celda.setAttribute("data-label", titulos[i]); }
+                });
+            });
+        });
+    })();
+    </script>
 </body>
 </html>

@@ -146,3 +146,11 @@ Parámetros configurables de alertas y menú de módulos activos, uso de la Bit�
 - Eliminar producto: solo si no tiene lotes ni movimientos (botón en la edición, con confirmación, permiso `delete_producto` y registro en la Bitácora). Con historial se explica que corresponde desactivarlo.
 - Inventarios: nueva columna Lotes (cantidad y vencimiento más próximo, por inventario general, tienda y peluquería) y el nombre del producto abre su ficha.
 - Pruebas: ver evidencia `docs/evidencias/2026-12-08_pruebas_flujo_lotes.txt`; verificación manual en navegador del formulario de Movimientos y de la pregunta de lote repetido.
+
+## A20 — Vista móvil (8/12/2026)
+- Revisión con navegador a 390 px de 15 pantallas (inicio, inventario, productos, formularios, lotes, movimientos, alertas, reportes, parámetros, importación): ninguna se desborda horizontalmente.
+- Tablas: en pantallas angostas cada fila se muestra como una tarjeta con el título de cada columna (script en la plantilla base, sin cambiar cada pantalla).
+- Filtros y botones de filtro ocupan todo el ancho en móvil; los reportes también.
+- Textos en inglés corregidos: Django 6.1 trae "- Select an option -" sin traducir; los selectores de marca, categoría, unidad, producto y ubicaciones usan textos propios en español.
+- Menú lateral con botón de apertura verificado en móvil.
+- Pruebas: 201 en total, todas OK (evidencia: `docs/evidencias/2026-12-08_pruebas_vista_movil.txt`).

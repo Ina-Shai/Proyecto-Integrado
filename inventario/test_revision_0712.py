@@ -558,3 +558,18 @@ class FlujoLotesYProductosTests(TestCase):
         self.assertContains(r, 'data-stock="0"')
         self.assertContains(r, 'data-lotes="0"')
         self.assertContains(r, "aviso-sin-lotes")
+
+
+class VistaMovilYTextosTests(TestCase):
+    def setUp(self):
+        self.client.force_login(crear_usuario())
+
+    def test_formularios_sin_textos_en_ingles(self):
+        for nombre in ("producto_create", "lotes_create"):
+            r = self.client.get(reverse(nombre))
+            self.assertNotContains(r, "Select an option")
+        self.assertContains(self.client.get(reverse("producto_create")), "Selecciona una categoría")
+
+    def test_tablas_tienen_script_de_tarjetas_para_movil(self):
+        r = self.client.get(reverse("producto_list"))
+        self.assertContains(r, "tabla-tarjetas")
