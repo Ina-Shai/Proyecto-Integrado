@@ -10,9 +10,11 @@
             <p class="muted" style="margin: 0;">Consulta los productos y sus existencias actuales.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            {% if perms.inventario.add_movimiento %}
             <a href="{% url 'movimientos' %}" class="btn-primary" style="text-decoration: none; display: inline-block;">
                 Registrar Entrada o Salida
             </a>
+            {% endif %}
         </div>
     </div>
 

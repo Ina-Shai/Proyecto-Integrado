@@ -1,0 +1,17 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Sin permiso{% endblock %}
+
+{% block content %}
+    <div class="panel" style="max-width: 560px; margin: 40px auto; text-align: center; padding: 32px 24px;">
+        <p style="font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; margin: 0 0 8px;">ACCESO RESTRINGIDO</p>
+        <h1 style="margin: 0 0 12px;">No tienes permiso para esta acción</h1>
+        <p class="muted" style="margin: 0 0 24px;">
+            Tu rol no incluye esta función. Si la necesitas, pídele a una administradora que revise tus permisos.
+        </p>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <a href="{% url 'inicio' %}" class="btn-primary">Ir al inicio</a>
+            <a href="javascript:history.back()" class="btn-secondary">Volver</a>
+        </div>
+    </div>
+{% endblock %}

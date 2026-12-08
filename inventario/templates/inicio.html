@@ -70,6 +70,7 @@
        <div class="panel" style="height: 100%; box-sizing: border-box; display: flex; flex-direction: column;">
         <h2 style="margin-top: 0; margin-bottom: 16px;">Accesos rápidos</h2>
         <div style="display: flex; flex-direction: column; gap: 16px; flex: 1;">
+            {% if perms.inventario.add_producto %}
             <a
                 href="{% url 'producto_create' %}"
                 class="btn-secondary btn-suave"
@@ -77,6 +78,8 @@
             >
                 Nuevo producto
             </a>
+            {% endif %}
+            {% if perms.inventario.add_lote %}
             <a
                 href="{% url 'lotes_create' %}"
                 class="btn-secondary btn-suave"
@@ -84,6 +87,8 @@
             >
                 Nuevo lote
             </a>
+            {% endif %}
+            {% if perms.inventario.add_movimiento %}
             <a
                 href="{% url 'movimientos' %}"
                 class="btn-secondary btn-suave"
@@ -91,7 +96,9 @@
             >
                 Registrar movimiento
             </a>
+            {% endif %}
 
+            {% if perms.inventario.view_movimiento %}
             <a
                 href="{% url 'historial_movimientos' %}"
                 class="btn-secondary btn-suave"
@@ -99,6 +106,7 @@
             >
                 Ver historial de movimientos
             </a>
+            {% endif %}
         </div>
     </div>
 </div>

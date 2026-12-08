@@ -12,7 +12,7 @@
     </div>
 
      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <a href="{% url 'lotes_create' %}" class="btn-primary">+ Registrar mercadería</a>
+        {% if perms.inventario.add_lote %}<a href="{% url 'lotes_create' %}" class="btn-primary">+ Registrar mercadería</a>{% endif %}
      </div>
 
 </div>
@@ -124,7 +124,7 @@
                             {% endif %}
                         </td>
                         <td>
-                            <a href="{% url 'lote_editar' lote.pk %}" class="btn-secondary">Editar</a>
+                            {% if perms.inventario.change_lote %}<a href="{% url 'lote_editar' lote.pk %}" class="btn-secondary">Editar</a>{% endif %}
                         </td>
                     </tr>
                 {% empty %}

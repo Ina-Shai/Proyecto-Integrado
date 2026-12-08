@@ -13,7 +13,7 @@
 
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
             {% if perms.inventario.add_producto and perms.inventario.add_movimiento %}<a href="{% url 'importar_planilla' %}" class="btn-secondary">⬆ Importar desde Excel</a>{% endif %}
-            <a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>
+            {% if perms.inventario.add_producto %}<a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>{% endif %}
         </div>
     </div>
 
@@ -129,11 +129,13 @@
                                         class="btn-secondary"
                                         style="white-space: nowrap; text-align: center; justify-content: center;"
                                     >Ver ficha</a>
+                                    {% if perms.inventario.change_producto %}
                                     <a
                                         href="{% url 'producto_update' producto.pk %}"
                                         class="btn-secondary"
                                         style="white-space: nowrap; min-width: 92px; text-align: center; justify-content: center;"
                                     >Editar</a>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
