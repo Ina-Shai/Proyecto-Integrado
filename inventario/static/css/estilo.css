@@ -1742,3 +1742,18 @@ body[data-theme="dark"] .btn-suave { background: #14302a; border: 1px solid #245
 body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2f6a52; }
 .alta-rapida[hidden] { display: none; }
 .alta-rapida { border: 1px dashed var(--input-border); }
+
+.pager-simple { display: flex; gap: 12px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+
+/* Estados de stock y aviso general (translúcidos para que funcionen en todos los temas) */
+.estado-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    color: var(--ink); border: 1px solid transparent; white-space: nowrap; }
+.estado-disponible { background: rgba(0, 172, 105, .16); border-color: rgba(0, 172, 105, .35); }
+.estado-stock_bajo { background: rgba(245, 179, 53, .24); border-color: rgba(245, 179, 53, .5); }
+.estado-sin_stock { background: rgba(220, 53, 69, .15); border-color: rgba(220, 53, 69, .35); }
+.aviso-stock { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px;
+    border-radius: 10px; background: rgba(220, 53, 69, .12); border: 1px solid rgba(220, 53, 69, .35);
+    color: var(--ink); font-size: 14px; }
+.aviso-stock strong { display: inline; font-size: inherit; margin: 0; color: inherit; }
+.aviso-stock-icono { font-size: 18px; }
+.aviso-stock-enlace { margin-left: auto; font-weight: 600; color: var(--ink); text-decoration: underline; }

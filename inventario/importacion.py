@@ -153,6 +153,7 @@ def _cargar_productos(hoja, resultado, codigos_marca=None):
                 formato=_texto(d.get("formato")), contenido_neto=_numero(d.get("contenido_neto")),
                 precio_venta=_numero(d.get("precio_venta"), entero=True) or 0,
                 stock_minimo=_numero(d.get("stock_minimo"), entero=True) or 0,
+                stock_minimo_peluqueria=_numero(d.get("stock_minimo_peluqueria"), entero=True) or 0,
             )
             producto.full_clean(exclude=["codigo"], validate_unique=False, validate_constraints=False)
             if sku:

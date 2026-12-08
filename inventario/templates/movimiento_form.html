@@ -64,7 +64,9 @@
             </div>
         {% endif %}
 
-        <form id="form-movimiento" method="post">
+        {{ motivos_por_tipo|json_script:"motivos-data" }}
+        <div id="errores-js" class="alert-msg alert-error" hidden></div>
+        <form id="form-movimiento" method="post" novalidate>
             {% csrf_token %}
             {{ movimiento_form.submission_key }}
 
@@ -80,7 +82,7 @@
 
                 <div>
                     <label for="id_producto_buscar">Producto</label>
-                    <select name="producto" id="id_producto" required style="display: none;">
+                    <select name="producto" id="id_producto" style="display: none;">
                         <option value="">Selecciona un producto...</option>
                         {% for producto in productos %}
                             <option value="{{ producto.pk }}" {% if movimiento_form.producto.value|stringformat:"s" == producto.pk|stringformat:"s" %}selected{% endif %}>
@@ -96,12 +98,13 @@
 
                 <div>
                     <label for="id_lote_buscar">Lote</label>
-                    <select name="lote" id="id_lote" required style="display: none;">
+                    <select name="lote" id="id_lote" style="display: none;">
                         <option value="">Selecciona un lote...</option>
                         {% for lote in lotes %}
                             <option
                                 value="{{ lote.pk }}"
                                 data-producto-id="{{ lote.producto_id }}"
+                                data-saldos="{% for s in lote.saldos.all %}{% if s.cantidad > 0 %}{{ s.ubicacion_id }}:{{ s.cantidad }},{% endif %}{% endfor %}"
                                 {% if movimiento_form.lote.value|stringformat:"s" == lote.pk|stringformat:"s" %}selected{% endif %}
                             >
                                 {{ lote.identificador }} · {{ lote.producto.nombre }} (Disp: {{ lote.existencias }})
@@ -114,26 +117,9 @@
                     {% endfor %}
                 </div>
 
-                <div>
+                <div id="campo-motivo">
                     <label for="id_motivo">Motivo</label>
-                    <select name="motivo" id="id_motivo" required>
-                        <option value="" {% if not movimiento_form.motivo.value %}selected{% endif %}>Selecciona un motivo...</option>
-                        <optgroup label="Motivos de entrada" data-tipo="entrada">
-                            {% for valor, etiqueta in motivos_entrada %}
-                                <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                            {% endfor %}
-                        </optgroup>
-                        <optgroup label="Motivo de traslado" data-tipo="traslado">
-                            {% for valor, etiqueta in motivos_traslado %}
-                                <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                            {% endfor %}
-                        </optgroup>
-                        <optgroup label="Motivos de salida" data-tipo="salida">
-                            {% for valor, etiqueta in motivos_salida %}
-                                <option value="{{ valor }}" {% if movimiento_form.motivo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                            {% endfor %}
-                        </optgroup>
-                    </select>
+                    <select name="motivo" id="id_motivo" data-inicial="{{ movimiento_form.motivo.value|default:'' }}"></select>
                     {% for error in movimiento_form.motivo.errors %}
                         <small class="campo-error">{{ error }}</small>
                     {% endfor %}
@@ -152,7 +138,7 @@
                     <select name="origen" id="id_origen">
                         <option value="">Selecciona...</option>
                         {% for u in ubicaciones %}
-                            <option value="{{ u.pk }}" {% if movimiento_form.origen.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
+                            <option value="{{ u.pk }}" data-nombre="{{ u.nombre }}" data-tipo="{{ u.tipo }}" {% if movimiento_form.origen.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
                         {% endfor %}
                     </select>
                     {% for error in movimiento_form.origen.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
@@ -163,7 +149,7 @@
                     <select name="destino" id="id_destino">
                         <option value="">Selecciona...</option>
                         {% for u in ubicaciones %}
-                            <option value="{{ u.pk }}" {% if movimiento_form.destino.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
+                            <option value="{{ u.pk }}" data-nombre="{{ u.nombre }}" data-tipo="{{ u.tipo }}" {% if movimiento_form.destino.value|stringformat:"s" == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.nombre }}</option>
                         {% endfor %}
                     </select>
                     {% for error in movimiento_form.destino.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
@@ -201,100 +187,126 @@
 
             <script>
                 (() => {
-                    const tipo = document.getElementById("id_tipo");
-                    const motivo = document.getElementById("id_motivo");
-                    const grupos = motivo.querySelectorAll("optgroup[data-tipo]");
-                    const producto = document.getElementById("id_producto");
-                    const lote = document.getElementById("id_lote");
-                    const cantidad = document.getElementById("id_cantidad");
-                    const campoObservaciones = document.getElementById("campo-observaciones-merma");
-                    const observaciones = document.getElementById("id_observaciones");
-                    const contador = document.getElementById("contador-observaciones");
-                    const formulario = document.getElementById("form-movimiento");
-                    const botonGuardar = document.getElementById("btn-guardar-movimiento");
-                    let envioEnCurso = false;
-                    const campoOrigen = document.getElementById("campo-origen");
-                    const campoDestino = document.getElementById("campo-destino");
-                    const campoSellado = document.getElementById("campo-sellado");
-                    const selOrigen = document.getElementById("id_origen");
-                    const selDestino = document.getElementById("id_destino");
+                    const $ = (id) => document.getElementById(id);
+                    const tipo = $("id_tipo"), motivo = $("id_motivo"), producto = $("id_producto"), lote = $("id_lote");
+                    const cantidad = $("id_cantidad"), origen = $("id_origen"), destino = $("id_destino");
+                    const campoMotivo = $("campo-motivo"), campoOrigen = $("campo-origen"), campoDestino = $("campo-destino");
+                    const campoSellado = $("campo-sellado"), sellado = $("id_confirma_sellado");
+                    const campoObs = $("campo-observaciones-merma"), obs = $("id_observaciones"), contador = $("contador-observaciones");
+                    const formulario = $("form-movimiento"), boton = $("btn-guardar-movimiento"), cajaErrores = $("errores-js");
+                    const motivos = JSON.parse($("motivos-data").textContent);
+                    let enviando = false;
 
-                    const actualizarUbicaciones = () => {
-                        const usaOrigen = tipo.value === "salida" || tipo.value === "traslado";
-                        const usaDestino = tipo.value === "entrada" || tipo.value === "traslado";
-                        campoOrigen.hidden = !usaOrigen;
-                        campoDestino.hidden = !usaDestino;
-                        selOrigen.disabled = !usaOrigen;
-                        selDestino.disabled = !usaDestino;
-                        campoSellado.hidden = tipo.value !== "traslado";
-                    };
-
-                    const actualizar = () => {
-                        actualizarUbicaciones();
-                        grupos.forEach((grupo) => {
-                            const activo = grupo.dataset.tipo === tipo.value;
-                            grupo.hidden = !activo;
-                            grupo.disabled = !activo;
-                        });
-
-                        const opcion = motivo.options[motivo.selectedIndex];
-                        if (
-                            opcion.parentElement.tagName === "OPTGROUP"
-                            && opcion.parentElement.dataset.tipo !== tipo.value
-                        ) {
-                            motivo.value = "";
-                        }
-
-                        const mostrarObservaciones =
-                            tipo.value === "salida" && motivo.value === "merma";
-                        campoObservaciones.hidden = !mostrarObservaciones;
-                        observaciones.disabled = !mostrarObservaciones;
-                        observaciones.required = mostrarObservaciones;
-                        if (!mostrarObservaciones) observaciones.value = "";
-                        contador.textContent = `${observaciones.value.length} / 300`;
-                    };
-
-                    tipo.addEventListener("change", () => {
-                        motivo.value = "";
-                        actualizar();
-                    });
-                    motivo.addEventListener("change", actualizar);
-                    observaciones.addEventListener("input", actualizar);
-                    actualizar();
-
-                    formulario.addEventListener("submit", (event) => {
-                        event.preventDefault();
-                        if (envioEnCurso) {
+                    const llenarMotivos = () => {
+                        const previo = motivo.value || motivo.dataset.inicial || "";
+                        motivo.dataset.inicial = "";
+                        motivo.innerHTML = "";
+                        if (tipo.value === "traslado") {
+                            motivo.add(new Option("Traslado entre ubicaciones", "traslado_interno", true, true));
+                            campoMotivo.hidden = true;
                             return;
                         }
-
-                        envioEnCurso = true;
-                        botonGuardar.disabled = true;
-                        botonGuardar.textContent = "Guardando...";
-
-                        const datos = new FormData(formulario);
-                        formulario.reset();
-                        tipo.value = "entrada";
-                        motivo.value = "";
-                        producto.value = "";
-                        lote.value = "";
-                        cantidad.value = "";
-                        observaciones.value = "";
-                        actualizar();
-
-                        const envio = document.createElement("form");
-                        envio.method = formulario.method;
-                        envio.action = formulario.action;
-                        envio.hidden = true;
-                        datos.forEach((valor, nombre) => {
-                            const campo = document.createElement("input");
-                            campo.type = "hidden";
-                            campo.name = nombre;
-                            campo.value = valor;
-                            envio.append(campo);
+                        campoMotivo.hidden = false;
+                        motivo.add(new Option("Selecciona un motivo...", ""));
+                        (motivos[tipo.value] || []).forEach(([valor, etiqueta]) => {
+                            motivo.add(new Option(etiqueta, valor, false, valor === previo));
                         });
-                        document.body.append(envio);
-                        HTMLFormElement.prototype.submit.call(envio);
+                    };
+
+                    const saldosDe = (opt) => {
+                        const mapa = {};
+                        (opt && opt.dataset.saldos ? opt.dataset.saldos : "").split(",").filter(Boolean).forEach((par) => {
+                            const [id, cant] = par.split(":");
+                            mapa[id] = Number(cant);
+                        });
+                        return mapa;
+                    };
+                    const habilitadas = (sel) => Array.from(sel.options).filter((o) => o.value && !o.disabled);
+
+                    const refrescarUbicaciones = (repetir = true) => {
+                        const t = tipo.value;
+                        const usaOrigen = t !== "entrada", usaDestino = t !== "salida";
+                        campoOrigen.hidden = !usaOrigen;
+                        campoDestino.hidden = !usaDestino;
+                        origen.disabled = !usaOrigen;
+                        destino.disabled = !usaDestino;
+
+                        const optLote = lote.options[lote.selectedIndex];
+                        const saldos = optLote && optLote.value ? saldosDe(optLote) : null;
+                        Array.from(origen.options).forEach((o) => {
+                            if (!o.value) return;
+                            const disp = saldos ? (saldos[o.value] || 0) : null;
+                            o.textContent = disp === null ? o.dataset.nombre : `${o.dataset.nombre} (${disp} disponibles)`;
+                            o.disabled = (disp !== null && disp <= 0) || (t === "traslado" && destino.value === o.value);
+                        });
+                        Array.from(destino.options).forEach((o) => {
+                            if (!o.value) return;
+                            o.disabled = t === "traslado" && origen.value === o.value;
+                        });
+                        if (usaOrigen && (!origen.value || origen.options[origen.selectedIndex].disabled)) {
+                            const opciones = habilitadas(origen);
+                            origen.value = saldos && opciones.length === 1 ? opciones[0].value : "";
+                        }
+                        if (t === "traslado" && (!destino.value || destino.options[destino.selectedIndex].disabled)) {
+                            const opciones = habilitadas(destino);
+                            destino.value = opciones.length === 1 ? opciones[0].value : "";
+                        }
+                        const tipoDe = (sel) => (sel.value ? sel.options[sel.selectedIndex].dataset.tipo : "");
+                        const pideSellado = t === "traslado" && tipoDe(origen) === "uso_interno" && tipoDe(destino) === "venta";
+                        campoSellado.hidden = !pideSellado;
+                        if (!pideSellado) sellado.checked = false;
+                        if (repetir) refrescarUbicaciones(false); // segunda pasada: bloqueos cruzados tras autoseleccionar
+                    };
+
+                    const refrescarMerma = () => {
+                        const ver = tipo.value === "salida" && motivo.value === "merma";
+                        campoObs.hidden = !ver;
+                        obs.disabled = !ver;
+                        obs.required = ver;
+                        if (!ver) obs.value = "";
+                        contador.textContent = `${obs.value.length} / 300`;
+                    };
+
+                    const refrescar = () => { refrescarUbicaciones(); refrescarMerma(); };
+
+                    tipo.addEventListener("change", () => { motivo.value = ""; llenarMotivos(); refrescar(); });
+                    motivo.addEventListener("change", refrescarMerma);
+                    obs.addEventListener("input", refrescarMerma);
+                    origen.addEventListener("change", () => refrescarUbicaciones());
+                    destino.addEventListener("change", () => refrescarUbicaciones());
+                    lote.addEventListener("change", () => {
+                        const opt = lote.options[lote.selectedIndex];
+                        if (opt && opt.value && !producto.value) {
+                            producto.value = opt.dataset.productoId;
+                            producto.dispatchEvent(new Event("sync"));
+                        }
+                        origen.value = "";
+                        refrescarUbicaciones();
+                    });
+                    llenarMotivos();
+                    refrescar();
+
+                    formulario.addEventListener("submit", (event) => {
+                        if (enviando) { event.preventDefault(); return; }
+                        const errores = [];
+                        const t = tipo.value;
+                        if (!producto.value) errores.push("Elige el producto.");
+                        if (!lote.value) errores.push("Elige el lote del producto (si no existe, créalo en Registrar mercadería).");
+                        if (!cantidad.value || Number(cantidad.value) < 1) errores.push("Indica una cantidad de al menos 1.");
+                        if (t !== "traslado" && !motivo.value) errores.push("Elige el motivo del movimiento.");
+                        if (t !== "entrada" && !origen.value) errores.push("Elige la ubicación de origen (solo aparecen las que tienen unidades de ese lote).");
+                        if (t !== "salida" && !destino.value) errores.push("Elige la ubicación de destino.");
+                        if (!obs.disabled && !obs.value.trim()) errores.push("Escribe las observaciones de la merma.");
+                        if (errores.length) {
+                            event.preventDefault();
+                            cajaErrores.innerHTML = "<strong>Falta completar:</strong><ul>" + errores.map((e) => `<li>${e}</li>`).join("") + "</ul>";
+                            cajaErrores.hidden = false;
+                            cajaErrores.scrollIntoView({ behavior: "smooth", block: "center" });
+                            return;
+                        }
+                        cajaErrores.hidden = true;
+                        enviando = true;
+                        setTimeout(() => { boton.disabled = true; boton.textContent = "Guardando..."; }, 0);
                     });
                 })();
             </script>
@@ -407,6 +419,7 @@
                             }
                         });
 
+                        select.addEventListener("sync", sincronizarDesdeSelect);
                         sincronizarDesdeSelect();
                         comboboxes.push({ select, input, menu, sincronizarDesdeSelect });
                     });

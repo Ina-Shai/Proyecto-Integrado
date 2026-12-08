@@ -102,13 +102,7 @@
                             <td>{{ producto.unidad_medida.simbolo }}</td>
                             <td>{{ producto.stock }}</td>
                             <td>
-                                {% if producto.estado == 'disponible' %}
-                                    <span class="badge">{{ producto.get_estado_display }}</span>
-                                {% elif producto.estado == 'stock_bajo' %}
-                                    <span class="badge warn">{{ producto.get_estado_display }}</span>
-                                {% else %}
-                                    <span class="badge bad">{{ producto.get_estado_display }}</span>
-                                {% endif %}
+                                <span class="estado-chip estado-{{ producto.estado }}">{{ producto.get_estado_display }}</span>
                             </td>
                             <td>
                                 {% if producto.esta_activo %}

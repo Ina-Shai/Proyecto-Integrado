@@ -3,7 +3,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 import re
@@ -211,15 +211,27 @@ class ProductoQuerySet(models.QuerySet):
             ),
         )
 
+    def con_historial_ubicacion(self):
+        """Marca si el producto alguna vez tuvo unidades en tienda o en peluquería (aunque hoy tenga 0)."""
+        def tuvo(tipo):
+            return Exists(
+                SaldoLote.objects.filter(lote__producto_id=OuterRef("pk"), ubicacion__tipo=tipo)
+            )
+
+        return self.annotate(
+            tuvo_tienda=tuvo(Ubicacion.Tipo.VENTA), tuvo_peluqueria=tuvo(Ubicacion.Tipo.USO_INTERNO)
+        )
+
     def con_estado_stock(self, estado):
         """Filtra por estado de stock derivado (no se guarda en la base)."""
         qs = self.con_stock()
         if estado == Producto.Estado.SIN_STOCK:
             return qs.filter(stock_total=0)
+        minimo_total = F("stock_minimo") + F("stock_minimo_peluqueria")
         if estado == Producto.Estado.STOCK_BAJO:
-            return qs.filter(stock_total__gt=0, stock_total__lt=F("stock_minimo"))
+            return qs.filter(stock_total__gt=0, stock_total__lt=minimo_total)
         if estado == Producto.Estado.DISPONIBLE:
-            return qs.filter(stock_total__gte=F("stock_minimo"), stock_total__gt=0)
+            return qs.filter(stock_total__gte=minimo_total, stock_total__gt=0)
         return qs
 
 
@@ -227,7 +239,7 @@ class Producto(models.Model):
     class Estado(models.TextChoices):
         DISPONIBLE = "disponible", "Disponible"
         STOCK_BAJO = "stock_bajo", "Stock bajo"
-        SIN_STOCK = "sin_stock", "Sin stock"
+        SIN_STOCK = "sin_stock", "Agotado"
 
     codigo = models.CharField(
         max_length=50, unique=True, db_index=True, blank=True, verbose_name="SKU",
@@ -254,7 +266,11 @@ class Producto(models.Model):
     precio_venta = models.PositiveIntegerField(
         null=True, blank=True, verbose_name="Precio de venta (CLP, IVA incluido)"
     )
-    stock_minimo = models.PositiveIntegerField(default=UMBRAL_STOCK_BAJO, verbose_name="Stock mínimo")
+    stock_minimo = models.PositiveIntegerField(default=UMBRAL_STOCK_BAJO, verbose_name="Stock mínimo en tienda")
+    stock_minimo_peluqueria = models.PositiveIntegerField(
+        default=0, verbose_name="Stock mínimo en peluquería",
+        help_text="0 = sin aviso para la peluquería.",
+    )
     esta_activo = models.BooleanField(default=True, verbose_name="Está activo")
     fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
     fecha_actualizacion = models.DateTimeField(auto_now=True, verbose_name="Última actualización")
@@ -279,17 +295,51 @@ class Producto(models.Model):
             return self.stock_total
         return SaldoLote.objects.filter(lote__producto_id=self.pk).aggregate(t=Sum("cantidad"))["t"] or 0
 
+    def _stock_por_tipo(self, tipo, atributo):
+        if hasattr(self, atributo):
+            return getattr(self, atributo)
+        return (
+            SaldoLote.objects.filter(lote__producto_id=self.pk, ubicacion__tipo=tipo)
+            .aggregate(t=Sum("cantidad"))["t"] or 0
+        )
+
+    @property
+    def stock_en_tienda(self):
+        return self._stock_por_tipo(Ubicacion.Tipo.VENTA, "stock_venta")
+
+    @property
+    def stock_en_peluqueria(self):
+        return self._stock_por_tipo(Ubicacion.Tipo.USO_INTERNO, "stock_uso_interno")
+
+    @classmethod
+    def _estado_de(cls, stock, minimo):
+        if stock == 0:
+            return cls.Estado.SIN_STOCK
+        if stock < minimo:
+            return cls.Estado.STOCK_BAJO
+        return cls.Estado.DISPONIBLE
+
     @property
     def estado(self):
-        stock = self.stock
-        if stock == 0:
-            return self.Estado.SIN_STOCK
-        if stock < self.stock_minimo:
-            return self.Estado.STOCK_BAJO
-        return self.Estado.DISPONIBLE
+        """Estado general: total de unidades contra la suma de los mínimos de tienda y peluquería."""
+        return self._estado_de(self.stock, self.stock_minimo + self.stock_minimo_peluqueria)
+
+    @property
+    def estado_tienda(self):
+        return self._estado_de(self.stock_en_tienda, self.stock_minimo)
+
+    @property
+    def estado_peluqueria(self):
+        return self._estado_de(self.stock_en_peluqueria, self.stock_minimo_peluqueria)
 
     def get_estado_display(self):
         return self.Estado(self.estado).label
+
+    def get_estado_tienda_display(self):
+        return self.Estado(self.estado_tienda).label
+
+    def get_estado_peluqueria_display(self):
+        return self.Estado(self.estado_peluqueria).label
 
     def save(self, *args, **kwargs):
         if not self.codigo:
@@ -483,3 +533,17 @@ class Movimiento(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Los movimientos no se pueden eliminar.")
+
+
+def resumen_alertas_stock():
+    """Cuenta productos activos agotados o con stock bajo en las ubicaciones donde ya han tenido unidades."""
+    base = Producto.objects.filter(esta_activo=True).con_stock().con_historial_ubicacion()
+    cond_agotado = Q(tuvo_tienda=True, stock_venta=0) | Q(
+        tuvo_peluqueria=True, stock_minimo_peluqueria__gt=0, stock_uso_interno=0
+    )
+    cond_bajo = Q(stock_venta__gt=0, stock_venta__lt=F("stock_minimo")) | Q(
+        stock_uso_interno__gt=0, stock_uso_interno__lt=F("stock_minimo_peluqueria")
+    )
+    agotados = base.filter(cond_agotado).count()
+    bajos = base.exclude(cond_agotado).filter(cond_bajo).count()
+    return {"agotados": agotados, "bajos": bajos, "total": agotados + bajos}

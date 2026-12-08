@@ -85,6 +85,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'inventario.context_processors.sesion',
+                'inventario.context_processors.alerta_stock',
                 'django.contrib.messages.context_processors.messages',
             ],
         },

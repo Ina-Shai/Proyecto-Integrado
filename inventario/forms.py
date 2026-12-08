@@ -2,6 +2,7 @@ import uuid
 from datetime import date
 
 from django import forms
+from django.utils.safestring import mark_safe
 
 from django.core.validators import MinValueValidator
 
@@ -34,10 +35,9 @@ class LoteNuevoForm(forms.Form):
                  if m not in (Movimiento.Motivo.AJUSTE_INVENTARIO, Movimiento.Motivo.DEVOLUCION_REINTEGRACION)],
         initial=Movimiento.Motivo.COMPRA, widget=forms.Select(attrs={'class': 'form-select'}),
         label="Motivo de la entrada",
-        help_text=(
-            "Compra: mercadería nueva que llegó de un proveedor. "
-            "Saldo inicial: lo que ya tenías antes de usar el sistema. "
-            "Las devoluciones de clientas se registran en Movimientos → Entrada, sobre el lote original."
+        help_text=mark_safe(
+            "<strong>Compra:</strong> mercadería nueva que llegó de un proveedor.<br>"
+            "<strong>Saldo inicial:</strong> lo que ya tenías antes de usar el sistema."
         ),
     )
     fecha_vencimiento = forms.DateField(
@@ -114,7 +114,7 @@ class ProductoForm(forms.ModelForm):
         model = Producto
         fields = [
             'nombre', 'marca', 'categoria', 'formato', 'contenido_neto', 'unidad_medida',
-            'precio_venta', 'stock_minimo', 'codigo_barras', 'esta_activo',
+            'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria', 'codigo_barras', 'esta_activo',
         ]
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre del producto'}),
@@ -125,6 +125,7 @@ class ProductoForm(forms.ModelForm):
             'unidad_medida': forms.Select(attrs={'class': 'form-select'}),
             'precio_venta': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
             'stock_minimo': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
+            'stock_minimo_peluqueria': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
             'codigo_barras': forms.TextInput(attrs={'class': 'form-control'}),
             'esta_activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -151,13 +152,16 @@ class ProductoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for nombre_campo in ('contenido_neto', 'precio_venta', 'stock_minimo'):
+        for nombre_campo in ('contenido_neto', 'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria'):
             self.fields[nombre_campo].validators.append(MinValueValidator(0))
         self.fields['ubicacion_inicial'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
         if self.instance.pk:
             for nombre_campo in ('stock_inicial', 'ubicacion_inicial', 'vencimiento_inicial', 'codigo_fabricante_inicial'):
                 del self.fields[nombre_campo]
         self.fields['marca'].required = False
+        self.fields['stock_minimo_peluqueria'].required = False
+        self.fields['stock_minimo'].help_text = "Avisar cuando queden menos de estas unidades en tienda."
+        self.fields['stock_minimo_peluqueria'].help_text = "Avisar cuando queden menos en peluquería (0 = no avisar)."
         self.fields['codigo_barras'].required = False
         self.fields['unidad_medida'].required = False
         self.fields['unidad_medida'].queryset = UnidadMedida.objects.order_by('nombre')
@@ -171,6 +175,9 @@ class ProductoForm(forms.ModelForm):
 
     def clean_nombre(self):
         return " ".join((self.cleaned_data.get('nombre') or '').split())
+
+    def clean_stock_minimo_peluqueria(self):
+        return self.cleaned_data.get('stock_minimo_peluqueria') or 0
 
     def clean_vencimiento_inicial(self):
         fecha = self.cleaned_data.get('vencimiento_inicial')

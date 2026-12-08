@@ -88,6 +88,22 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 - **Logo en modo oscuro:** variante con el cabello en blanco (`logo-oscuro.png`).
 - **Stock mínimo** (aclaración): define cuándo un producto pasa a estado "Stock bajo" (total de unidades menor que el mínimo).
 
+### A14. Flujo de inventario: formulario de movimientos
+- **Causa del "no carga":** los selectores de producto y lote estaban ocultos (reemplazados por buscadores) pero marcados como obligatorios; el navegador bloqueaba el envío sin mostrar ningún mensaje. Ahora el formulario valida con mensajes visibles ("Falta completar: …") y el servidor mantiene sus propias validaciones.
+- **Motivo:** en un traslado el motivo se asigna solo y el campo se oculta; en entrada y salida solo se listan los motivos que corresponden, sin títulos repetidos.
+- **Origen y destino:** según el tipo solo se muestran los campos que aplican; el origen lista únicamente las ubicaciones con unidades del lote elegido (con la cantidad disponible); en un traslado, origen y destino se bloquean entre sí y, cuando hay una sola opción posible, se eligen solas. La confirmación de envase sellado aparece solo al pasar de Peluquería a una ubicación de venta.
+- **Inventario:** cada lista (general, tienda y peluquería) muestra 15 productos por página, con paginación independiente.
+- **Registrar mercadería:** textos de ayuda con títulos en negrita; se quitó la frase sobre devoluciones.
+- **Comprobación:** además de las pruebas automáticas, se probó el formulario en un navegador real (Chrome automatizado) con datos de ejemplo.
+
+### A15. Stock mínimo por ubicación, estados con color y aviso general
+- **Dos mínimos por producto:** "Stock mínimo en tienda" y "Stock mínimo en peluquería" (0 = sin aviso para la peluquería). La planilla de importación tiene la columna opcional `stock_minimo_peluqueria` (migración 0022).
+- **Estado por lista:** Tienda y Peluquería calculan su estado con su propia cantidad y su propio mínimo; el General usa el total contra la suma de ambos mínimos. "Sin stock" pasa a llamarse "Agotado".
+- **Qué productos aparecen en cada lista:** los que tienen unidades ahí hoy y los que alguna vez las tuvieron (así se ve cuándo algo se agotó). Un producto que solo se ha manejado en Peluquería no aparece en Tienda.
+- **Colores:** agotado (rojo), stock bajo (amarillo) y disponible (verde), suaves y translúcidos, válidos en los cuatro temas.
+- **Aviso general** en la parte superior de Inicio, Inventario y Productos: "Hay productos que requieren reposición: X con stock bajo y Y agotados", con enlace al inventario. Solo cuenta productos que ya tuvieron stock en esa ubicación.
+- **Pruebas:** 173 correctas.
+
 ### Resultado de la ejecución al cierre del día
 - **inventario:** 63 pruebas, todas correctas (`docs/evidencias/2026-12-07_pruebas_inventario.txt`).
 - **cuentas:** 85 pruebas, 82 correctas y 3 con falla que ya existían antes de los cambios (dos de Bitácora y una de creación de rol). Están pendientes y no fueron modificadas hoy.

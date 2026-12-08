@@ -422,6 +422,7 @@ def inventario_view(request):
     base_qs = (
         Producto.objects.filter(esta_activo=True)
         .con_stock()
+        .con_historial_ubicacion()
         .select_related("categoria", "unidad_medida", "marca")
         .order_by("nombre")
     )
@@ -440,11 +441,17 @@ def inventario_view(request):
         base_qs = base_qs.filter(categoria_id=categoria_id)
 
     productos_general = list(base_qs)
-    productos_tienda = [p for p in productos_general if p.stock_venta > 0]
-    productos_peluqueria = [p for p in productos_general if p.stock_uso_interno > 0]
+    # Cada lista incluye lo que hay hoy y lo que alguna vez estuvo allí (para ver también los agotados).
+    productos_tienda = [p for p in productos_general if p.stock_venta > 0 or p.tuvo_tienda]
+    productos_peluqueria = [p for p in productos_general if p.stock_uso_interno > 0 or p.tuvo_peluqueria]
     for prod in productos_general:
         prod.stock_tienda = prod.stock_venta
         prod.stock_peluqueria = prod.stock_uso_interno
+
+    POR_PAGINA = 15
+    pagina_general = Paginator(productos_general, POR_PAGINA).get_page(request.GET.get("pg"))
+    pagina_tienda = Paginator(productos_tienda, POR_PAGINA).get_page(request.GET.get("pt"))
+    pagina_peluqueria = Paginator(productos_peluqueria, POR_PAGINA).get_page(request.GET.get("pp"))
 
     hoy = timezone.localdate()
     limite_alerta = hoy + timedelta(days=30)
@@ -474,6 +481,9 @@ def inventario_view(request):
             "productos_tienda": productos_tienda,
             "productos_peluqueria": productos_peluqueria,
             "productos_general": productos_general,
+            "pagina_general": pagina_general,
+            "pagina_tienda": pagina_tienda,
+            "pagina_peluqueria": pagina_peluqueria,
             "categorias": categorias,
             "query": query,
             "categoria_id": categoria_id,
@@ -694,9 +704,11 @@ def movimiento_nuevo_view(request):
             "movimientos_recientes": recientes,
             "movimiento_form": formulario,
             "tipo_movimiento": tipo_movimiento,
-            "motivos_entrada": [(m.value, m.label) for m in Movimiento.MOTIVOS_ENTRADA],
-            "motivos_salida": [(m.value, m.label) for m in Movimiento.MOTIVOS_SALIDA],
-            "motivos_traslado": [(Movimiento.Motivo.TRASLADO_INTERNO.value, Movimiento.Motivo.TRASLADO_INTERNO.label)],
+            "motivos_por_tipo": {
+                "entrada": [(m.value, m.label) for m in Movimiento.MOTIVOS_ENTRADA],
+                "salida": [(m.value, m.label) for m in Movimiento.MOTIVOS_SALIDA],
+                "traslado": [(Movimiento.Motivo.TRASLADO_INTERNO.value, Movimiento.Motivo.TRASLADO_INTERNO.label)],
+            },
         },
     )
 

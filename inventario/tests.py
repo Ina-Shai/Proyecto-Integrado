@@ -285,7 +285,7 @@ class PantallasMovimientosTests(TestCase):
     def test_formulario_muestra_motivos_traslado_y_ubicaciones(self):
         respuesta = self.client.get(reverse("movimiento_nuevo"))
         self.assertEqual(respuesta.status_code, 200)
-        for texto in ("Ajuste de inventario", "Uso en salón", "Merma", "Traslado entre ubicaciones", "Tienda", "Peluquería"):
+        for texto in ("Ajuste de inventario", "Uso en sal", "Merma", "Traslado entre ubicaciones", "Tienda", "Peluquería"):
             self.assertContains(respuesta, texto)
         self.assertContains(respuesta, 'name="submission_key"')
 

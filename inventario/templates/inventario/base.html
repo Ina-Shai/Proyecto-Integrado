@@ -108,6 +108,17 @@
             </div>
         {% endif %}
 
+        {% if alerta_stock %}
+            <div class="aviso-stock" role="status">
+                <span class="aviso-stock-icono" aria-hidden="true">⚠</span>
+                <span>
+                    Hay productos que requieren reposición:
+                    {% if alerta_stock.bajos %}<strong>{{ alerta_stock.bajos }}</strong> con stock bajo{% endif %}{% if alerta_stock.bajos and alerta_stock.agotados %} y {% endif %}{% if alerta_stock.agotados %}<strong>{{ alerta_stock.agotados }}</strong> agotado{{ alerta_stock.agotados|pluralize }}{% endif %}.
+                </span>
+                <a href="{% url 'inventario' %}" class="aviso-stock-enlace">Ver inventario</a>
+            </div>
+        {% endif %}
+
         {% block content %}{% endblock %}
     </main>
 
