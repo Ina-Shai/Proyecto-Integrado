@@ -538,21 +538,9 @@ def inventario_view(request):
         .order_by("nombre")
     )
 
-    if query:
-        base_qs = base_qs.filter(
-            Q(nombre__icontains=query)
-            | Q(codigo__icontains=query)
-            | Q(categoria__nombre__icontains=query)
-            | Q(subcategoria__icontains=query)
-            | Q(marca__nombre__icontains=query)
-            | Q(lotes__identificador__icontains=query)
-            | Q(lotes__codigo_fabricante__icontains=query)
-        ).distinct()
+    from .exportaciones import filtrar_productos_inventario
 
-    if categoria_id:
-        base_qs = base_qs.filter(categoria_id=categoria_id)
-    if subcategoria:
-        base_qs = base_qs.filter(subcategoria=subcategoria)
+    base_qs = filtrar_productos_inventario(base_qs, query, categoria_id, subcategoria)
 
     productos_general = list(base_qs)
     # Cada lista incluye lo que hay hoy y lo que alguna vez estuvo allí (para ver también los agotados).

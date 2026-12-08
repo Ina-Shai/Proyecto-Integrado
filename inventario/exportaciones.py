@@ -69,14 +69,22 @@ def respuesta_tabular(nombre_base, encabezados, filas, formato):
 
 
 def filtrar_productos_inventario(queryset, consulta="", categoria_id="", subcategoria=""):
-    from django.db.models import Q
+    """Filtros del inventario. La búsqueda por lote usa una subconsulta para no multiplicar las sumas de stock."""
+    from django.db.models import Exists, OuterRef, Q
+
+    from .models import Lote
 
     if consulta:
+        con_lote = Exists(
+            Lote.objects.filter(producto_id=OuterRef("pk")).filter(
+                Q(identificador__icontains=consulta) | Q(codigo_fabricante__icontains=consulta)
+            )
+        )
         queryset = queryset.filter(
             Q(nombre__icontains=consulta) | Q(codigo__icontains=consulta)
-            | Q(categoria__nombre__icontains=consulta) | Q(marca__nombre__icontains=consulta)
-            | Q(lotes__identificador__icontains=consulta) | Q(lotes__codigo_fabricante__icontains=consulta)
-        ).distinct()
+            | Q(categoria__nombre__icontains=consulta) | Q(subcategoria__icontains=consulta)
+            | Q(marca__nombre__icontains=consulta) | con_lote
+        )
     if categoria_id:
         queryset = queryset.filter(categoria_id=categoria_id)
     if subcategoria:

@@ -573,3 +573,17 @@ class VistaMovilYTextosTests(TestCase):
     def test_tablas_tienen_script_de_tarjetas_para_movil(self):
         r = self.client.get(reverse("producto_list"))
         self.assertContains(r, "tabla-tarjetas")
+
+
+class StockNoSeDuplicaAlBuscarTests(TestCase):
+    def test_buscar_por_lote_no_multiplica_el_stock(self):
+        usuario = crear_usuario()
+        self.client.force_login(usuario)
+        p = crear_producto("PRODUCTO DOS LOTES")
+        crear_lote_con_stock(p, 10, usuario, codigo_fabricante="AAA")
+        crear_lote_con_stock(p, 5, usuario, codigo_fabricante="AAB")
+        for params in ({}, {"q": "AA"}, {"q": "producto"}):
+            r = self.client.get(reverse("inventario"), params)
+            self.assertEqual(r.context["productos_general"][0].stock_total, 15, params)
+        r = self.client.get(reverse("exportar_inventario"), {"formato": "csv", "q": "AA"})
+        self.assertIn(";15;", r.content.decode("utf-8-sig"))
