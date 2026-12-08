@@ -87,13 +87,13 @@ class HistorialMovimientosTests(TestCase):
         self.assertEqual((fila["origen_texto"], fila["destino_texto"]), ("Tienda", "Peluquería"))
 
     def test_movimientos_registrados_usan_el_usuario_de_sesion(self):
-        url = reverse("movimientos")
+        url = reverse("movimiento_nuevo")
         datos = {
             "tipo": "salida", "submission_key": uuid4(), "producto": self.producto.pk,
             "lote": self.lote.pk, "cantidad": 2, "motivo": M.VENTA, "origen": self.tienda.pk,
             "responsable": self.sin_permisos.pk,
         }
-        self.assertRedirects(self.client.post(url, datos), url)
+        self.assertRedirects(self.client.post(url, datos), reverse("movimientos"))
         self.assertEqual(Movimiento.objects.filter(tipo="salida").get().responsable, self.administrador)
 
     def test_historial_requiere_sesion(self):

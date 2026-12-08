@@ -280,10 +280,10 @@ class PantallasMovimientosTests(TestCase):
             "lote": self.lote.pk, "cantidad": 2, "motivo": M.VENTA, "origen": self.tienda.pk,
         }
         datos.update(extra)
-        return self.client.post(reverse("movimientos"), datos)
+        return self.client.post(reverse("movimiento_nuevo"), datos)
 
     def test_formulario_muestra_motivos_traslado_y_ubicaciones(self):
-        respuesta = self.client.get(reverse("movimientos"))
+        respuesta = self.client.get(reverse("movimiento_nuevo"))
         self.assertEqual(respuesta.status_code, 200)
         for texto in ("Ajuste de inventario", "Uso en salón", "Merma", "Traslado entre ubicaciones", "Tienda", "Peluquería"):
             self.assertContains(respuesta, texto)

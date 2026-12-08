@@ -36,18 +36,5 @@
     </section>
     {% include "cuentas/_resumen_usuarios.html" %}
 </div>
-<section class="card" style="margin-bottom: 18px;">
-    <div class="gestion-card-heading">
-        <h2>¿Qué puede hacer cada rol?</h2>
-        <p class="muted">Cada persona tiene un solo rol. Elige el más simple que le permita hacer su trabajo.</p>
-    </div>
-    <ul class="roles-ayuda">
-        <li><strong>Administrador:</strong> todo, incluida la gestión de usuarios y el historial de actividad.</li>
-        <li><strong>Gestor Operativo:</strong> maneja todo el inventario (productos, lotes, marcas y movimientos), incluso eliminar.</li>
-        <li><strong>Operador:</strong> ve, agrega y modifica productos, lotes, marcas y movimientos. No elimina ni administra usuarios.</li>
-        <li><strong>Auditor:</strong> solo mira (productos, lotes, marcas y movimientos), sin cambiar nada.</li>
-        <li><strong>Consulta:</strong> solo mira productos, lotes y marcas. No ve los movimientos.</li>
-    </ul>
-</section>
 {% include "cuentas/_listado_usuarios.html" %}
 {% endblock %}

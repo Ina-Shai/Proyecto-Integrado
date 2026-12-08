@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-import openpyxl
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -65,6 +64,8 @@ def _filas(hoja):
 
 def importar_planilla(archivo, responsable, solo_revisar=True):
     """Lee el .xlsx y carga productos y lotes. Con solo_revisar=True no guarda nada."""
+    import openpyxl
+
     contenido = archivo.read()
     huella = hashlib.sha256(contenido).hexdigest()
     archivo.seek(0)

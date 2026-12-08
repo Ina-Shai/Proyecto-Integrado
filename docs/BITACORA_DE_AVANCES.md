@@ -74,6 +74,13 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 - **Decisión de correo (para el manual técnico):** sin servicio de correo contratado, el administrador crea la cuenta con contraseña y queda con correo confirmado. Para activar verificación y recuperación se necesita un servicio (por ejemplo Brevo) y un dominio verificado, y completar las variables `EMAIL_*`.
 - **Pruebas:** todas las pruebas pasan (ver `docs/evidencias/2026-12-07_pruebas_lote2.txt`).
 
+### A12. Segunda revisión del 7 de diciembre (noche)
+- **Roles:** la explicación de cada rol pasó a un cuadro emergente (al pasar el cursor, con el teclado o al tocar) junto al nombre del rol; se eliminó la tarjeta larga.
+- **Alertas:** aviso reducido a una frase.
+- **Movimientos:** el formulario ya no está en la pantalla principal; se abre con el botón "+ Registrar movimiento" en una vista propia (`/movimientos/nuevo/`). La pantalla principal muestra los últimos 25 movimientos con **fecha y hora** y **responsable**.
+- **Importar desde Excel:** faltaba declarar `openpyxl` en `requirements.txt` (se agregó). Quien actualice el proyecto debe ejecutar `pip install -r requirements.txt`.
+- **Pruebas:** 167, todas correctas.
+
 ### Resultado de la ejecución al cierre del día
 - **inventario:** 63 pruebas, todas correctas (`docs/evidencias/2026-12-07_pruebas_inventario.txt`).
 - **cuentas:** 85 pruebas, 82 correctas y 3 con falla que ya existían antes de los cambios (dos de Bitácora y una de creación de rol). Están pendientes y no fueron modificadas hoy.

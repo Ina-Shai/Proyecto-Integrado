@@ -118,9 +118,9 @@
                             {% if perms.inventario.add_movimiento %}
                             <td style="white-space: nowrap;">
                                 {% if lote.alerta_tipo != "vencido" and lote.alerta_tipo != "hoy" and lote.alerta_tipo != "sin_fecha" %}
-                                    <a href="{% url 'movimientos' %}?lote={{ lote.pk }}&tipo=traslado" class="btn-secondary">Evaluar traslado a Peluquería</a>
+                                    <a href="{% url 'movimiento_nuevo' %}?lote={{ lote.pk }}&tipo=traslado" class="btn-secondary">Evaluar traslado a Peluquería</a>
                                 {% endif %}
-                                <a href="{% url 'movimientos' %}?lote={{ lote.pk }}&tipo=salida" class="btn-secondary">Registrar merma</a>
+                                <a href="{% url 'movimiento_nuevo' %}?lote={{ lote.pk }}&tipo=salida" class="btn-secondary">Registrar merma</a>
                             </td>
                             {% endif %}
                         </tr>
@@ -140,7 +140,7 @@
         </div>
 
         <p class="muted" style="font-size: 13px; margin-top: 16px; margin-bottom: 14px;">
-            Un lote vencido, que vence hoy o sin fecha no se puede vender. Tú decides qué hacer con cada lote: moverlo a la Peluquería (si aún sirve para uso interno) o registrar la merma. El sistema no descuenta nada por sí solo.
+            Un lote vencido o sin fecha no puede venderse. Evalúa su traslado a Peluquería o registra la merma; el sistema no descuenta stock por sí solo.
         </p>
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 14px 0;">

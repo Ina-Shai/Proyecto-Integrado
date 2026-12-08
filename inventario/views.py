@@ -616,8 +616,14 @@ def alertas_view(request):
 
 
 # 6. Registro de Entradas, Salidas y Traslados (Movimientos)
-@permission_required("inventario.add_movimiento", raise_exception=True)
+@permission_required("inventario.view_movimiento", raise_exception=True)
 def movimientos_view(request):
+    recientes = Movimiento.objects.select_related("producto", "lote", "responsable", "origen", "destino")[:25]
+    return render(request, "movimientos.html", {"movimientos_recientes": recientes})
+
+
+@permission_required("inventario.add_movimiento", raise_exception=True)
+def movimiento_nuevo_view(request):
     productos = Producto.objects.con_stock().filter(esta_activo=True).order_by("nombre")
     lotes = (
         Lote.objects.con_existencias()
@@ -629,7 +635,7 @@ def movimientos_view(request):
     formulario = MovimientoForm()
     tipo_movimiento = "entrada"
 
-    # Atajo desde las alertas: /movimientos/?lote=ID&tipo=traslado|salida llena el formulario.
+    # Atajo desde las alertas: /movimientos/nuevo/?lote=ID&tipo=traslado|salida llena el formulario.
     lote_sugerido = Lote.objects.filter(pk=request.GET.get("lote")).select_related("producto").first() if request.GET.get("lote", "").isdigit() else None
     if lote_sugerido and request.method == "GET":
         tipo_movimiento = request.GET.get("tipo") if request.GET.get("tipo") in ("traslado", "salida") else "salida"
@@ -680,7 +686,7 @@ def movimientos_view(request):
 
     return render(
         request,
-        "movimientos.html",
+        "movimiento_form.html",
         {
             "productos": productos,
             "lotes": lotes,

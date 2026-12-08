@@ -24,6 +24,7 @@ urlpatterns = [
     path('productos/<int:pk>/editar/', ProductoUpdateView.as_view(), name='producto_update'),
     path('productos/<int:pk>/desactivar/', ProductoDesactivarView.as_view(), name='producto_desactivar'),
     path('movimientos/', views.movimientos_view, name='movimientos'),
+    path('movimientos/nuevo/', views.movimiento_nuevo_view, name='movimiento_nuevo'),
     path('movimientos/<int:pk>/corregir/', views.corregir_movimiento_view, name='corregir_movimiento'),
     path('movimientos/historial/', views.historial_movimientos_view, name='historial_movimientos'),
     path(

@@ -22,7 +22,7 @@
     <h3>Personas por rol</h3>
     <ul class="gestion-role-counts">
         {% for rol in roles_resumen %}
-        <li><span>{{ rol.nombre }}</span><strong>{{ rol.total }}</strong></li>
+        <li><span class="tip" tabindex="0" data-tip="{% if rol.nombre == "Administrador" %}Todo, incluida la gestión de usuarios y el historial de actividad.{% elif rol.nombre == "Gestor Operativo" %}Maneja todo el inventario (productos, lotes, marcas y movimientos), incluso eliminar.{% elif rol.nombre == "Operador" %}Ve, agrega y modifica productos, lotes, marcas y movimientos. No elimina ni administra usuarios.{% elif rol.nombre == "Auditor" %}Solo mira productos, lotes, marcas y movimientos, sin cambiar nada.{% elif rol.nombre == "Consulta" %}Solo mira productos, lotes y marcas. No ve los movimientos.{% endif %}">{{ rol.nombre }} <span class="tip-icon" aria-hidden="true">?</span></span><strong>{{ rol.total }}</strong></li>
         {% empty %}
         <li class="muted">No hay roles base disponibles.</li>
         {% endfor %}

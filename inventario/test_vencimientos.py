@@ -138,7 +138,7 @@ class AlertasViewTests(TestCase):
 
     def test_los_botones_de_accion_llevan_al_formulario_prellenado(self):
         lote = self.lotes["un_mes"]
-        respuesta = self.client.get(reverse("movimientos"), {"lote": lote.pk, "tipo": "traslado"})
+        respuesta = self.client.get(reverse("movimiento_nuevo"), {"lote": lote.pk, "tipo": "traslado"})
         self.assertEqual(respuesta.status_code, 200)
         formulario = respuesta.context["movimiento_form"]
         self.assertEqual(formulario["lote"].value(), lote.pk)
