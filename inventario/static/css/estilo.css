@@ -1830,3 +1830,18 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
 
 /* Enlaces dentro de textos de ayuda: mismo verde de la marca, no el azul del navegador */
 .muted a, small a, .aviso-campo a:not(.btn-primary):not(.btn-secondary) { color: #00875a; font-weight: 600; }
+
+.gestion-check-confirmar {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.gestion-check-confirmar input {
+    width: 18px;
+    height: 18px;
+}

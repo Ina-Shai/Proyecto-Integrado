@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.models import Permission
 
@@ -7,6 +8,15 @@ from .roles import es_administrador
 
 
 class EmailVerificationBackend(ModelBackend):
+    def get_user(self, user_id):
+        # Trae la cuenta junto con el usuario: ahorra un viaje a la base en cada pantalla.
+        UserModel = get_user_model()
+        try:
+            user = UserModel._default_manager.select_related("cuenta").get(pk=user_id)
+        except (UserModel.DoesNotExist, ValueError, TypeError, OverflowError):
+            return None
+        return user if self.user_can_authenticate(user) else None
+
     def user_can_authenticate(self, user):
         if not super().user_can_authenticate(user):
             return False

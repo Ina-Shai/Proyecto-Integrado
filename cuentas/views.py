@@ -763,13 +763,27 @@ def editar_usuario_view(request, pk):
                         "correo": datos["correo"],
                         "activa": datos["activo"],
                     }
-                    if correo_cambio:
+                    # Una administradora puede confirmar el correo ella misma (no hay envío de enlaces por correo).
+                    confirmado_por_admin = request.POST.get("confirmar_correo") == "1"
+                    verificado_anterior = bool(cuenta and cuenta.correo_verificado)
+                    if confirmado_por_admin:
+                        defaults["correo_verificado"] = True
+                    elif correo_cambio:
                         defaults["correo_verificado"] = False
                     Cuenta.objects.update_or_create(
                         usuario=usuario,
                         defaults=defaults,
                     )
 
+                if confirmado_por_admin and (correo_cambio or not verificado_anterior):
+                    registrar_bitacora(
+                        request,
+                        "confirmar_correo",
+                        "Usuario",
+                        usuario.pk,
+                        anterior={"correo_verificado": verificado_anterior},
+                        nuevo={"correo_verificado": True, "correo": datos["correo"]},
+                    )
                 registrar_bitacora(
                     request,
                     "editar_usuario",
@@ -1327,6 +1341,7 @@ ACCIONES_BITACORA = (
     ("actualizar_parametros", "Actualizar parámetros"),
     ("eliminar_producto", "Eliminar producto"),
     ("editar_usuario", "Editar usuario"),
+    ("confirmar_correo", "Confirmar correo"),
     ("crear_rol", "Crear rol"),
     ("crear_grupo", "Crear grupo"),
     ("activar_usuario", "Activar usuario"),

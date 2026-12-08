@@ -69,6 +69,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'cuentas.middleware.ActividadSesionMiddleware',
     'cuentas.middleware.InactividadAdministrativaMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -105,6 +106,10 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+# Sin cursores del lado del servidor: cada uno cuesta varios viajes a la base (DECLARE, FETCH, CLOSE) y no
+# funciona con la conexión "pooled" de Neon. Con una base remota esto acorta las pantallas.
+if DATABASES['default']:
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 
 # Password validation
@@ -145,7 +150,9 @@ SESSION_IDLE_MINUTES = int(os.getenv("SESSION_IDLE_MINUTES", "60"))
 SESSION_COOKIE_AGE = SESSION_IDLE_MINUTES * 60
 # Las cuentas de administración se cierran antes por inactividad (por defecto 15 minutos).
 ADMIN_IDLE_MINUTES = int(os.getenv("ADMIN_IDLE_MINUTES", "15"))
-SESSION_SAVE_EVERY_REQUEST = True
+# La sesión se renueva cada minuto de actividad (ActividadSesionMiddleware), no en cada solicitud:
+# guardarla cada vez cuesta 3 viajes a la base de datos por pantalla.
+SESSION_SAVE_EVERY_REQUEST = False
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG

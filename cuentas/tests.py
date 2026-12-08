@@ -1372,6 +1372,46 @@ class GestionUsuariosTests(TestCase):
             grupo_operaciones.usuarios.filter(pk=self.normal.pk).exists()
         )
 
+    def test_administrador_puede_confirmar_correo_pendiente(self):
+        rol = Group.objects.get_or_create(name="OPERADOR")[0]
+        self.normal.groups.add(rol)
+        Cuenta.objects.filter(usuario=self.normal).update(correo_verificado=False)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("editar_usuario", args=(self.normal.pk,)),
+            {
+                "nombre": "Usuario",
+                "apellidos": "Normal",
+                "correo": self.normal.cuenta.correo,
+                "rol": str(rol.pk),
+                "activo": "on",
+                "confirmar_correo": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.normal.cuenta.refresh_from_db()
+        self.assertTrue(self.normal.cuenta.correo_verificado)
+        self.assertTrue(Bitacora.objects.filter(accion="confirmar_correo", entidad_id=str(self.normal.pk)).exists())
+
+    def test_cambiar_correo_confirmandolo_deja_la_cuenta_verificada(self):
+        rol = Group.objects.get_or_create(name="OPERADOR")[0]
+        self.normal.groups.add(rol)
+        self.client.force_login(self.admin)
+
+        self.client.post(
+            reverse("editar_usuario", args=(self.normal.pk,)),
+            {
+                "nombre": "Usuario", "apellidos": "Normal", "correo": "nuevo.correo@example.com",
+                "rol": str(rol.pk), "activo": "on", "confirmar_correo": "1",
+            },
+        )
+
+        self.normal.cuenta.refresh_from_db()
+        self.assertEqual(self.normal.cuenta.correo, "nuevo.correo@example.com")
+        self.assertTrue(self.normal.cuenta.correo_verificado)
+
     def test_cuenta_administradora_solo_puede_visualizarse(self):
         rol_administrador = Group.objects.get(name="ADMIN_SYS")
         otro_admin = get_user_model().objects.create_user(
@@ -2335,3 +2375,56 @@ class CrearAdministradorComandoTests(TestCase):
             with self.assertRaises(CommandError):
                 call_command("crear_administrador", "--correo", "a@ejemplo.cl", stdout=StringIO())
         self.assertFalse(get_user_model().objects.filter(email="a@ejemplo.cl").exists())
+
+
+class RendimientoConBaseRemotaTests(TestCase):
+    """Cada consulta a la base cuesta un viaje de red; estas pruebas evitan volver a gastar viajes de más."""
+
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username="rendimiento", email="rendimiento@example.com", password="Clave-Segura-123"
+        )
+        self.usuario.is_superuser = True
+        self.usuario.is_staff = True
+        self.usuario.save()
+        Cuenta.objects.create(usuario=self.usuario, correo="rendimiento@example.com", correo_verificado=True)
+        self.client.force_login(self.usuario)
+
+    def test_la_sesion_no_se_guarda_en_cada_pantalla(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.client.get(reverse("lotes"))  # primera visita: marca la actividad
+        with CaptureQueriesContext(connection) as consultas:
+            respuesta = self.client.get(reverse("lotes"))
+        self.assertEqual(respuesta.status_code, 200)
+        escrituras = [c["sql"] for c in consultas.captured_queries if c["sql"].startswith(("UPDATE", "INSERT"))]
+        self.assertEqual(escrituras, [])
+
+    def test_usuario_y_cuenta_se_leen_en_una_sola_consulta(self):
+        from django.contrib.auth import BACKEND_SESSION_KEY
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        backend = import_string_backend(self.client.session[BACKEND_SESSION_KEY])
+        with CaptureQueriesContext(connection) as consultas:
+            usuario = backend.get_user(self.usuario.pk)
+            usuario.cuenta  # no debe hacer otra consulta
+        self.assertEqual(usuario.pk, self.usuario.pk)
+        self.assertEqual(len(consultas), 1)
+
+    def test_no_se_usan_cursores_del_servidor(self):
+        self.assertTrue(settings.DATABASES["default"].get("DISABLE_SERVER_SIDE_CURSORS"))
+
+    def test_la_sesion_se_renueva_si_pasa_mas_de_un_minuto(self):
+        sesion = self.client.session
+        sesion["actividad_ts"] = 0
+        sesion.save()
+        self.client.get(reverse("lotes"))
+        self.assertGreater(self.client.session["actividad_ts"], 0)
+
+
+def import_string_backend(ruta):
+    from django.utils.module_loading import import_string
+
+    return import_string(ruta)()

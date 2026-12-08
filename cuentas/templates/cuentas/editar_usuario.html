@@ -65,12 +65,13 @@
                 <strong class="gestion-pending-badge">Pendiente</strong>
                 {% endif %}
                 <small class="muted">
-                    {% if form.correo.value and form.correo.value != correo_original %}
-                    Si cambias el correo, se enviará un nuevo enlace de verificación.
-                    {% else %}
-                    El correo no verificado debe confirmarse antes de iniciar sesión.
-                    {% endif %}
+                    Un correo no verificado impide iniciar sesión. Como el sistema no envía enlaces por correo,
+                    lo confirma una administradora.
                 </small>
+                <label class="gestion-check-confirmar">
+                    <input type="checkbox" name="confirmar_correo" value="1" checked>
+                    Confirmar este correo como verificado
+                </label>
             </div>
 
             <div class="gestion-fields-grid gestion-account-fields">
