@@ -81,6 +81,13 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 - **Importar desde Excel:** faltaba declarar `openpyxl` en `requirements.txt` (se agregó). Quien actualice el proyecto debe ejecutar `pip install -r requirements.txt`.
 - **Pruebas:** 167, todas correctas.
 
+### A13. Tercera revisión del 7 de diciembre (noche)
+- **Importación de Excel:** se rehízo para que sea rápida (lee los datos existentes una sola vez y guarda los productos en bloque; una carga repetida usa 7 consultas). Antes hacía cientos de consultas y, contra la base remota, quedaba cargando sin terminar; al volver a pulsar chocaba con la marca recién creada. Ahora usa también los códigos de marca de la hoja "Marcas", muestra "Procesando…", bloquea los botones mientras trabaja y traduce un conflicto de datos a un mensaje claro.
+- **Nuevo producto:** los cuadros de añadir marca y categoría solo aparecen al elegir "➕ Añadir…" (se corrigió un estilo que los dejaba siempre visibles) y su botón usa el color del tema. El stock inicial queda oculto tras la pregunta "¿Quieres agregar unidades ahora?".
+- **Inicio:** botones suaves por tema (claro y oscuro; cálido y botánico conservan su paleta).
+- **Logo en modo oscuro:** variante con el cabello en blanco (`logo-oscuro.png`).
+- **Stock mínimo** (aclaración): define cuándo un producto pasa a estado "Stock bajo" (total de unidades menor que el mínimo).
+
 ### Resultado de la ejecución al cierre del día
 - **inventario:** 63 pruebas, todas correctas (`docs/evidencias/2026-12-07_pruebas_inventario.txt`).
 - **cuentas:** 85 pruebas, 82 correctas y 3 con falla que ya existían antes de los cambios (dos de Bitácora y una de creación de rol). Están pendientes y no fueron modificadas hoy.

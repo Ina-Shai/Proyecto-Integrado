@@ -1734,3 +1734,11 @@ input[type="email"], input[type="password"] {
     padding: 10px 12px; border-radius: 8px; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 400;
     line-height: 1.4; box-shadow: 0 8px 20px rgba(0,0,0,.2); opacity: 0; visibility: hidden; transition: opacity .15s; pointer-events: none; }
 .tip:hover::after, .tip:focus::after { opacity: 1; visibility: visible; }
+
+/* Botones suaves del inicio: los temas cálido y botánico ya tienen su propia paleta */
+body:not([data-theme]) .btn-suave { background: #e6f5ee; border: 1px solid #bfe5d2; color: var(--ink); }
+body:not([data-theme]) .btn-suave:hover { background: #d3eee0; border-color: #9fd6bb; }
+body[data-theme="dark"] .btn-suave { background: #14302a; border: 1px solid #24503f; color: var(--ink); }
+body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2f6a52; }
+.alta-rapida[hidden] { display: none; }
+.alta-rapida { border: 1px dashed var(--input-border); }

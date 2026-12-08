@@ -93,6 +93,7 @@
                     type="button"
                     aria-label="Cambiar tema"
                     data-logo-light="{% static 'css/img/2.png' %}"
+                    data-logo-dark="{% static 'css/img/logo-oscuro.png' %}"
                     data-logo-warm="{% static 'css/img/logo-calido.png' %}?v=warm-fit-v2-20261202"
                     data-logo-emerald="{% static 'css/img/logo-botanico-sidebar.png' %}?v=botanico-logo-sidebar-v3-20261207"
                 >🌙 Modo oscuro</button>
@@ -137,6 +138,7 @@
                 }
                 if (brandLogo && themeToggle) {
                     const themeLogos = {
+                        dark: themeToggle.dataset.logoDark,
                         warm: themeToggle.dataset.logoWarm,
                         emerald: themeToggle.dataset.logoEmerald
                     };

@@ -8,7 +8,7 @@
     <p class="muted">Sirve para la carga inicial. Usa la planilla con las hojas <strong>Productos</strong> y (opcional) <strong>Lotes</strong>. Primero se revisa sin guardar nada; si todo está bien, se confirma. Repetir la carga no duplica datos.</p>
 
     <div class="panel" style="max-width: 720px;">
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" id="form-importar">
             {% csrf_token %}
             <p>
                 <label for="archivo">Archivo Excel (.xlsx, máximo 5 MB)</label>
@@ -37,4 +37,24 @@
         {% endif %}
     </div>
     {% endif %}
+<script>
+(() => {
+    const form = document.getElementById("form-importar");
+    if (!form) { return; }
+    form.addEventListener("submit", (e) => {
+        const boton = e.submitter;
+        const aviso = document.createElement("p");
+        aviso.className = "muted";
+        aviso.textContent = "Procesando… no cierres ni recargues esta página; puede tardar un minuto.";
+        form.append(aviso);
+        const valor = boton ? boton.value : "";
+        setTimeout(() => form.querySelectorAll("button").forEach((b) => { b.disabled = true; }), 0);
+        if (valor) {
+            const oculto = document.createElement("input");
+            oculto.type = "hidden"; oculto.name = "accion"; oculto.value = valor;
+            form.append(oculto);
+        }
+    });
+})();
+</script>
 {% endblock %}

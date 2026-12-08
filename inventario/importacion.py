@@ -9,7 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from .models import Categoria, Marca, Movimiento, Producto, Ubicacion, UnidadMedida, normalizar_nombre
 from .servicios import registrar_entrada_con_lote
@@ -81,23 +81,37 @@ def importar_planilla(archivo, responsable, solo_revisar=True):
         return resultado
     try:
         with transaction.atomic():
-            _cargar_productos(libro["Productos"], resultado)
+            codigos = {}
+            if "Marcas" in libro.sheetnames:
+                for _, m in _filas(libro["Marcas"]):
+                    if _texto(m.get("marca")) and _texto(m.get("codigo_marca")):
+                        codigos[normalizar_nombre(_texto(m["marca"]))] = _texto(m["codigo_marca"]).upper()
+            _cargar_productos(libro["Productos"], resultado, codigos)
             if "Lotes" in libro.sheetnames:
                 _cargar_lotes(libro["Lotes"], resultado, responsable, huella)
             if solo_revisar or resultado.errores:
                 raise _Cancelar
     except _Cancelar:
         pass
+    except IntegrityError:
+        resultado.errores.append(
+            "Hubo un conflicto con datos que ya existen (por ejemplo, otra carga en curso). "
+            "Espera un momento y vuelve a intentarlo."
+        )
     except ValueError as exc:
         resultado.errores.append(str(exc))
     return resultado
 
 
-def _cargar_productos(hoja, resultado):
-    claves_existentes = {}
-    for p in Producto.objects.select_related("marca"):
-        claves_existentes[(normalizar_nombre(p.nombre), p.marca_id)] = p
-    vistos = set()
+def _cargar_productos(hoja, resultado, codigos_marca=None):
+    """Carga con pocas consultas: lee marcas, categorías, unidades y productos una sola vez."""
+    codigos_marca = codigos_marca or {}
+    marcas = {normalizar_nombre(m.nombre): m for m in Marca.objects.all()}
+    categorias = {normalizar_nombre(c.nombre): c for c in Categoria.objects.all()}
+    unidades = {u.simbolo.lower(): u for u in UnidadMedida.objects.all()}
+    existentes = {(normalizar_nombre(p.nombre), p.marca_id) for p in Producto.objects.only("nombre", "marca_id")}
+    skus_usados = {c.upper() for c in Producto.objects.values_list("codigo", flat=True)}
+    nuevos = []
     for n, d in _filas(hoja):
         nombre = " ".join(_texto(d.get("nombre")).split())
         if not nombre:
@@ -105,27 +119,34 @@ def _cargar_productos(hoja, resultado):
             continue
         try:
             marca = None
-            if _texto(d.get("marca")):
-                clave_m = normalizar_nombre(_texto(d["marca"]))
-                marca = next((m for m in Marca.objects.all() if normalizar_nombre(m.nombre) == clave_m), None)
+            nombre_marca = " ".join(_texto(d.get("marca")).split())
+            if nombre_marca:
+                clave_m = normalizar_nombre(nombre_marca)
+                marca = marcas.get(clave_m)
                 if marca is None:
-                    marca = Marca.objects.create(nombre=" ".join(_texto(d["marca"]).split()))
+                    codigo = codigos_marca.get(clave_m, "")
+                    marca = Marca(nombre=nombre_marca, codigo=codigo)
+                    marca.save()
+                    marcas[clave_m] = marca
             clave = (normalizar_nombre(nombre), marca.pk if marca else None)
-            if clave in claves_existentes or clave in vistos:
+            if clave in existentes:
                 resultado.productos_existentes += 1
                 continue
             nombre_cat = " ".join(_texto(d.get("categoria")).split()) or "Sin categoría"
             clave_c = normalizar_nombre(nombre_cat)
-            categoria = next((c for c in Categoria.objects.all() if normalizar_nombre(c.nombre) == clave_c), None)
-            categoria = categoria or Categoria.objects.create(nombre=nombre_cat)
+            categoria = categorias.get(clave_c)
+            if categoria is None:
+                categoria = Categoria.objects.create(nombre=nombre_cat)
+                categorias[clave_c] = categoria
             unidad = None
             simbolo = _texto(d.get("unidad_contenido")).lower()
             if simbolo:
-                unidad = UnidadMedida.objects.filter(simbolo__iexact=simbolo).first() or UnidadMedida.objects.create(
-                    nombre=UNIDADES.get(simbolo, simbolo), simbolo=simbolo
-                )
+                unidad = unidades.get(simbolo)
+                if unidad is None:
+                    unidad = UnidadMedida.objects.create(nombre=UNIDADES.get(simbolo, simbolo), simbolo=simbolo)
+                    unidades[simbolo] = unidad
             sku = _texto(d.get("sku")).upper()
-            if sku and Producto.objects.filter(codigo__iexact=sku).exists():
+            if sku and sku in skus_usados:
                 raise ValueError(f"el SKU {sku} ya pertenece a otro producto")
             producto = Producto(
                 codigo=sku, nombre=nombre, marca=marca, categoria=categoria, unidad_medida=unidad,
@@ -133,13 +154,20 @@ def _cargar_productos(hoja, resultado):
                 precio_venta=_numero(d.get("precio_venta"), entero=True) or 0,
                 stock_minimo=_numero(d.get("stock_minimo"), entero=True) or 0,
             )
-            producto.full_clean(exclude=["codigo"])
-            producto.save()
-            vistos.add(clave)
+            producto.full_clean(exclude=["codigo"], validate_unique=False, validate_constraints=False)
+            if sku:
+                skus_usados.add(sku)
+                nuevos.append(producto)
+            else:
+                producto.save()  # el sistema asigna el SKU
+                skus_usados.add(producto.codigo.upper())
+            existentes.add(clave)
             resultado.productos_creados += 1
         except (ValueError, ValidationError) as exc:
             detalle = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
             resultado.errores.append(f"Productos fila {n} ({nombre}): {detalle}")
+    if nuevos and not resultado.errores:
+        Producto.objects.bulk_create(nuevos)
 
 
 def _cargar_lotes(hoja, resultado, responsable, huella):
