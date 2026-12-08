@@ -1,0 +1,67 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}{{ producto.nombre }} · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'producto_list' %}" class="volver-link">← Volver a productos</a></p>
+    <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; margin-bottom:16px;">
+        <div>
+            <h1 style="margin:0;">{{ producto.nombre }}</h1>
+            <p class="muted" style="margin:4px 0 0;">{{ producto.codigo }}{% if producto.marca %} · {{ producto.marca.nombre }}{% endif %} · {{ producto.categoria.nombre }}</p>
+        </div>
+        {% if perms.inventario.change_producto %}<a href="{% url 'producto_update' producto.pk %}" class="btn-primary">Editar producto</a>{% endif %}
+    </div>
+
+    <div class="panel">
+        <div class="ficha-producto">
+            <div>
+                {% if producto.tiene_imagen %}
+                    <img src="{% url 'producto_imagen' producto.pk %}" alt="Imagen de {{ producto.nombre }}">
+                {% else %}
+                    <div class="ficha-sin-imagen">Sin imagen. Puedes agregarla al editar el producto.</div>
+                {% endif %}
+            </div>
+            <div>
+                <div class="ficha-bloque">
+                    <h3>Existencias</h3>
+                    <p>Total: <strong>{{ producto.stock }}</strong> · Tienda: <strong>{{ producto.stock_en_tienda }}</strong> <span class="estado-chip estado-{{ producto.estado_tienda }}">{{ producto.get_estado_tienda_display }}</span> · Peluquería: <strong>{{ producto.stock_en_peluqueria }}</strong>{% if producto.stock_minimo_peluqueria %} <span class="estado-chip estado-{{ producto.estado_peluqueria }}">{{ producto.get_estado_peluqueria_display }}</span>{% endif %}</p>
+                </div>
+                <div class="ficha-bloque">
+                    <h3>Presentación y precio</h3>
+                    <p>{% if producto.formato %}{{ producto.formato }}{% endif %}{% if producto.contenido_neto %} · {{ producto.contenido_neto|floatformat:"-2" }} {{ producto.unidad_medida.simbolo }}{% endif %}{% if producto.precio_venta is not None %} · ${{ producto.precio_venta }}{% endif %}</p>
+                </div>
+                {% if producto.caracteristicas %}<div class="ficha-bloque"><h3>Características</h3><p>{{ producto.caracteristicas }}</p></div>{% endif %}
+                {% if producto.descripcion %}<div class="ficha-bloque"><h3>Descripción</h3><p>{{ producto.descripcion }}</p></div>{% endif %}
+                {% if producto.beneficios %}<div class="ficha-bloque"><h3>Beneficios</h3><p>{{ producto.beneficios }}</p></div>{% endif %}
+                {% if producto.ideal_para %}<div class="ficha-bloque"><h3>Ideal para</h3><p>{{ producto.ideal_para }}</p></div>{% endif %}
+                {% if producto.modo_uso %}<div class="ficha-bloque"><h3>Modo de uso</h3><p>{{ producto.modo_uso }}</p></div>{% endif %}
+                {% if producto.composicion %}<div class="ficha-bloque"><h3>Composición</h3><p>{{ producto.composicion }}</p></div>{% endif %}
+                {% if not producto.descripcion and not producto.beneficios and not producto.modo_uso and not producto.composicion %}
+                    <p class="muted">Aún no hay descripción, modo de uso ni composición. Agrégalos al editar el producto.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+        <h2 style="margin-top:0;">Lotes</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>N.º de lote</th><th>Código fabricante</th><th>Vencimiento</th><th>Existencias</th><th>Dónde está</th></tr></thead>
+                <tbody>
+                    {% for lote in lotes %}
+                        <tr>
+                            <td>{{ lote.identificador }}</td>
+                            <td>{{ lote.codigo_fabricante|default:"—" }}</td>
+                            <td>{% if lote.fecha_vencimiento %}{{ lote.fecha_vencimiento|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}</td>
+                            <td>{{ lote.existencias_total }}</td>
+                            <td>{% for s in lote.saldos.all %}{% if s.cantidad %}{{ s.ubicacion.nombre }}: {{ s.cantidad }}{% if not forloop.last %} · {% endif %}{% endif %}{% endfor %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="muted">Este producto aún no tiene lotes.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

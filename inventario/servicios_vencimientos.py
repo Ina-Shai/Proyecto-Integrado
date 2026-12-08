@@ -1,45 +1,65 @@
 from django.utils import timezone
 
-from .models import Lote
+from .models import Lote, Parametro
 
 
-# Avisos de vencimiento (RF13). Más adelante pasan a ser parámetros configurables.
-DIAS_UN_MES = 30
-DIAS_TRES_MESES = 90
-DIAS_CINCO_MESES = 150
+# Avisos de vencimiento (RF13). Los días son parámetros que se ajustan en Gestión → Parámetros.
+CLAVES_UMBRALES = ("dias_alerta_1", "dias_alerta_2", "dias_alerta_3")
+UMBRALES_POR_DEFECTO = (30, 90, 150)
 
 
-def clasificar_vencimiento(fecha_vencimiento, fecha_actual=None):
-    """Clasifica un lote según su fecha de vencimiento."""
+def obtener_umbrales():
+    """Devuelve (primer aviso, segundo aviso, tercer aviso) en días. Usa los valores por defecto si faltan."""
+    valores = dict(Parametro.objects.filter(clave__in=CLAVES_UMBRALES).values_list("clave", "valor"))
+    return tuple(valores.get(c, d) for c, d in zip(CLAVES_UMBRALES, UMBRALES_POR_DEFECTO))
+
+
+def _fmt_dias(dias):
+    return f"{dias // 30} meses" if dias % 30 == 0 and dias >= 60 else f"{dias} días"
+
+
+def etiquetas_vencimiento(umbrales=None):
+    """Texto de cada tipo de estado, según los días configurados."""
+    a, b, c = umbrales or UMBRALES_POR_DEFECTO
+    entre = f"entre {b // 30} y {_fmt_dias(c)}" if b % 30 == 0 and c % 30 == 0 and b >= 60 else f"entre {b} y {c} días"
+    return {
+        "vencido": "Vencido",
+        "hoy": "Vence hoy",
+        "un_mes": f"Por vencer · dentro de {a} días",
+        "tres_meses": f"Por vencer · dentro de {_fmt_dias(b)}",
+        "cinco_meses": f"Por vencer · {entre}",
+        "vigente": f"Vigente · después de {_fmt_dias(c)}",
+        "sin_fecha": "Sin fecha de vencimiento",
+    }
+
+
+def clasificar_vencimiento(fecha_vencimiento, fecha_actual=None, umbrales=None):
+    """Clasifica un lote según su fecha de vencimiento. Devuelve estado (texto), tipo y días restantes."""
 
     if fecha_actual is None:
         fecha_actual = timezone.localdate()
+    a, b, c = umbrales or UMBRALES_POR_DEFECTO
+    etiquetas = etiquetas_vencimiento((a, b, c))
 
     if fecha_vencimiento is None:
-        return {
-            "estado": "Sin fecha de vencimiento",
-            "dias_restantes": None,
-        }
+        return {"estado": etiquetas["sin_fecha"], "tipo": "sin_fecha", "dias_restantes": None}
 
     dias = (fecha_vencimiento - fecha_actual).days
 
     if dias < 0:
-        estado = "Vencido"
+        tipo = "vencido"
     elif dias == 0:
-        estado = "Vence hoy"
-    elif dias <= DIAS_UN_MES:
-        estado = "Por vencer · dentro de 30 días"
-    elif dias <= DIAS_TRES_MESES:
-        estado = "Por vencer · dentro de 3 meses"
-    elif dias <= DIAS_CINCO_MESES:
-        estado = "Por vencer · entre 3 y 5 meses"
+        tipo = "hoy"
+    elif dias <= a:
+        tipo = "un_mes"
+    elif dias <= b:
+        tipo = "tres_meses"
+    elif dias <= c:
+        tipo = "cinco_meses"
     else:
-        estado = "Vigente · después de 5 meses"
+        tipo = "vigente"
 
-    return {
-        "estado": estado,
-        "dias_restantes": dias,
-    }
+    return {"estado": etiquetas[tipo], "tipo": tipo, "dias_restantes": dias}
 
 
 def consultar_alertas_vencimiento(fecha_actual=None):
@@ -59,11 +79,13 @@ def consultar_alertas_vencimiento(fecha_actual=None):
     )
 
     alertas = []
+    umbrales = obtener_umbrales()
 
     for lote in lotes:
         resultado = clasificar_vencimiento(
             lote.fecha_vencimiento,
             fecha_actual,
+            umbrales,
         )
 
         alertas.append({
@@ -73,22 +95,17 @@ def consultar_alertas_vencimiento(fecha_actual=None):
             "fecha_vencimiento": lote.fecha_vencimiento,
             "existencias": lote.existencias,
             "estado": resultado["estado"],
+            "tipo": resultado["tipo"],
             "dias_restantes": resultado["dias_restantes"],
         })
 
     prioridad = {
-        "Vencido": 0,
-        "Vence hoy": 1,
-        "Por vencer · dentro de 30 días": 2,
-        "Por vencer · dentro de 3 meses": 3,
-        "Por vencer · entre 3 y 5 meses": 4,
-        "Sin fecha de vencimiento": 5,
-        "Vigente · después de 5 meses": 6,
+        "vencido": 0, "hoy": 1, "un_mes": 2, "tres_meses": 3, "cinco_meses": 4, "sin_fecha": 5, "vigente": 6,
     }
 
     alertas.sort(
         key=lambda alerta: (
-            prioridad[alerta["estado"]],
+            prioridad[alerta["tipo"]],
             alerta["fecha_vencimiento"] or timezone.localdate(),
         )
     )

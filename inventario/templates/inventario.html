@@ -9,7 +9,8 @@
             <h1 style="margin-bottom: 4px;">Control de Inventario</h1>
             <p class="muted" style="margin: 0;">Consulta los productos y sus existencias actuales.</p>
         </div>
-        <div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <span class="descargas"><a href="{% url 'exportar_inventario' %}?q={{ query|urlencode }}&categoria={{ categoria_id|urlencode }}" class="btn-secondary">⬇ Excel</a><a href="{% url 'exportar_inventario' %}?formato=csv&q={{ query|urlencode }}&categoria={{ categoria_id|urlencode }}" class="btn-secondary">⬇ CSV</a></span>
             <a href="{% url 'movimientos' %}" class="btn-primary" style="text-decoration: none; display: inline-block;">
                 Registrar Entrada o Salida
             </a>

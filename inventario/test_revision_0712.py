@@ -245,3 +245,120 @@ class StockMinimoPorUbicacionTests(TestCase):
         from .models import Producto
 
         self.assertEqual(Producto.objects.get().stock_minimo_peluqueria, 2)
+
+
+class FichaProductoYReportesTests(TestCase):
+    def setUp(self):
+        self.usuario = crear_usuario()
+        self.client.force_login(self.usuario)
+
+    def _png(self):
+        import io
+
+        from PIL import Image
+
+        b = io.BytesIO()
+        Image.new("RGB", (1600, 1200), (200, 30, 30)).save(b, format="PNG")
+        b.seek(0)
+        b.name = "foto.png"
+        return b
+
+    def test_sube_imagen_y_se_sirve_reducida(self):
+        from .models import Producto
+
+        categoria = Categoria.objects.create(nombre="Cuidado")
+        r = self.client.post(reverse("producto_create"), {
+            "nombre": "Con foto", "categoria": categoria.pk, "precio_venta": 100, "stock_minimo": 1,
+            "esta_activo": "on", "descripcion": "Una crema", "modo_uso": "Aplicar", "composicion": "WATER, ALOE",
+            "imagen": self._png(),
+        })
+        self.assertEqual(r.status_code, 302)
+        p = Producto.objects.get()
+        self.assertTrue(p.tiene_imagen)
+        img = self.client.get(reverse("producto_imagen", args=[p.pk]))
+        self.assertEqual(img.status_code, 200)
+        self.assertEqual(img["Content-Type"], "image/webp")
+        from io import BytesIO
+
+        from PIL import Image
+
+        self.assertLessEqual(max(Image.open(BytesIO(img.content)).size), 900)
+        ficha = self.client.get(reverse("producto_detalle", args=[p.pk]))
+        self.assertContains(ficha, "WATER, ALOE")
+
+    def test_archivo_que_no_es_imagen_se_rechaza(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        categoria = Categoria.objects.create(nombre="Cuidado")
+        r = self.client.post(reverse("producto_create"), {
+            "nombre": "Falso", "categoria": categoria.pk, "precio_venta": 100, "stock_minimo": 1,
+            "esta_activo": "on", "imagen": SimpleUploadedFile("x.png", b"no soy una imagen"),
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("imagen", r.context["form"].errors)
+
+    def test_reportes_xlsx_y_csv(self):
+        import io
+
+        import openpyxl
+
+        from .models import ubicacion_tienda
+        from .testutils import crear_lote_con_stock
+
+        p = crear_producto("=CMD()", stock_minimo=2)
+        crear_lote_con_stock(p, 5, self.usuario)
+        for nombre in ("exportar_productos", "exportar_inventario", "exportar_lotes"):
+            x = self.client.get(reverse(nombre))
+            self.assertEqual(x.status_code, 200, nombre)
+            libro = openpyxl.load_workbook(io.BytesIO(x.content))
+            filas = list(libro.active.iter_rows(values_only=True))
+            self.assertGreaterEqual(len(filas), 2, nombre)
+            self.assertNotIn("=CMD()", [c for f in filas for c in f])  # neutralizada
+            c = self.client.get(reverse(nombre), {"formato": "csv"})
+            self.assertIn("text/csv", c["Content-Type"])
+
+    def test_reportes_exigen_permiso(self):
+        self.client.force_login(crear_usuario("sin", superusuario=False))
+        for nombre in ("exportar_productos", "exportar_inventario", "exportar_lotes"):
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 403)
+
+
+class ParametrosAlertasTests(TestCase):
+    def setUp(self):
+        self.admin = crear_usuario("jefa")
+        self.client.force_login(self.admin)
+
+    def test_valores_por_defecto_conservan_los_textos(self):
+        from datetime import date, timedelta
+
+        from .servicios_vencimientos import clasificar_vencimiento
+
+        hoy = date(2026, 12, 7)
+        self.assertEqual(clasificar_vencimiento(hoy + timedelta(days=30), hoy)["estado"], "Por vencer · dentro de 30 días")
+        self.assertEqual(clasificar_vencimiento(hoy + timedelta(days=151), hoy)["estado"], "Vigente · después de 5 meses")
+
+    def test_cambiar_plazos_cambia_la_clasificacion_y_queda_en_bitacora(self):
+        from datetime import date, timedelta
+
+        from cuentas.models import Bitacora
+
+        from .servicios_vencimientos import clasificar_vencimiento, obtener_umbrales
+
+        r = self.client.post(reverse("parametros"), {"dias_alerta_1": 15, "dias_alerta_2": 45, "dias_alerta_3": 100})
+        self.assertEqual(r.status_code, 302)
+        hoy = date(2026, 12, 7)
+        self.assertEqual(clasificar_vencimiento(hoy + timedelta(days=20), hoy, obtener_umbrales())["tipo"], "tres_meses")
+        self.assertEqual(clasificar_vencimiento(hoy + timedelta(days=101), hoy, obtener_umbrales())["tipo"], "vigente")
+        self.assertTrue(Bitacora.objects.filter(accion="actualizar_parametros").exists())
+        self.assertContains(self.client.get(reverse("alertas")), "dentro de 15 días")
+
+    def test_plazos_desordenados_se_rechazan(self):
+        r = self.client.post(reverse("parametros"), {"dias_alerta_1": 60, "dias_alerta_2": 45, "dias_alerta_3": 100})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "de menor a mayor")
+
+    def test_solo_administradores(self):
+        self.client.force_login(crear_usuario("operador2", superusuario=False))
+        self.assertEqual(self.client.get(reverse("parametros")).status_code, 403)

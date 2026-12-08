@@ -12,6 +12,7 @@
         </div>
 
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span class="descargas"><a href="{% url 'exportar_productos' %}" class="btn-secondary" title="Descargar en Excel">⬇ Excel</a><a href="{% url 'exportar_productos' %}?formato=csv" class="btn-secondary" title="Descargar en CSV">⬇ CSV</a></span>
             {% if perms.inventario.add_producto and perms.inventario.add_movimiento %}<a href="{% url 'importar_planilla' %}" class="btn-secondary">⬆ Importar desde Excel</a>{% endif %}
             <a href="{% url 'producto_create' %}" class="btn-primary">+ Nuevo Producto</a>
         </div>
@@ -113,6 +114,11 @@
                             </td>
                             <td>
                                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;">
+                                    <a
+                                        href="{% url 'producto_detalle' producto.pk %}"
+                                        class="btn-secondary"
+                                        style="white-space: nowrap; text-align: center; justify-content: center;"
+                                    >Ver ficha</a>
                                     <a
                                         href="{% url 'producto_update' producto.pk %}"
                                         class="btn-secondary"

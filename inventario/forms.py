@@ -114,7 +114,8 @@ class ProductoForm(forms.ModelForm):
         model = Producto
         fields = [
             'nombre', 'marca', 'categoria', 'formato', 'contenido_neto', 'unidad_medida',
-            'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria', 'codigo_barras', 'esta_activo',
+            'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria', 'codigo_barras',
+            'descripcion', 'beneficios', 'modo_uso', 'composicion', 'ideal_para', 'caracteristicas', 'esta_activo',
         ]
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre del producto'}),
@@ -127,8 +128,21 @@ class ProductoForm(forms.ModelForm):
             'stock_minimo': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
             'stock_minimo_peluqueria': forms.NumberInput(attrs={'class': 'form-control', 'min': 0}),
             'codigo_barras': forms.TextInput(attrs={'class': 'form-control'}),
+            'descripcion': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'beneficios': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'modo_uso': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'composicion': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'ideal_para': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'caracteristicas': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Vegano, libre de parabenos…'}),
             'esta_activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+    imagen = forms.FileField(
+        required=False, label="Imagen del producto (opcional)",
+        widget=forms.ClearableFileInput(attrs={'accept': 'image/jpeg,image/png,image/webp'}),
+        help_text="JPG, PNG o WebP de hasta 5 MB. Se reduce automáticamente.",
+    )
+    quitar_imagen = forms.BooleanField(required=False, label="Quitar la imagen actual")
 
     # Stock inicial opcional: solo al crear. Genera el primer lote y su entrada.
     stock_inicial = forms.IntegerField(
@@ -150,8 +164,16 @@ class ProductoForm(forms.ModelForm):
         widget=forms.TextInput(attrs={'class': 'form-control'}),
     )
 
+    field_order = [
+        'nombre', 'marca', 'categoria', 'formato', 'contenido_neto', 'unidad_medida', 'precio_venta',
+        'stock_minimo', 'stock_minimo_peluqueria', 'codigo_barras', 'imagen', 'quitar_imagen', 'descripcion',
+        'beneficios', 'modo_uso', 'composicion', 'ideal_para', 'caracteristicas', 'esta_activo',
+    ]
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not (self.instance.pk and self.instance.tiene_imagen):
+            del self.fields['quitar_imagen']
         for nombre_campo in ('contenido_neto', 'precio_venta', 'stock_minimo', 'stock_minimo_peluqueria'):
             self.fields[nombre_campo].validators.append(MinValueValidator(0))
         self.fields['ubicacion_inicial'].queryset = Ubicacion.objects.filter(activa=True).select_related('sede')
@@ -175,6 +197,45 @@ class ProductoForm(forms.ModelForm):
 
     def clean_nombre(self):
         return " ".join((self.cleaned_data.get('nombre') or '').split())
+
+    def clean_imagen(self):
+        archivo = self.cleaned_data.get('imagen')
+        self._imagen_nueva = None
+        if not archivo:
+            return archivo
+        if archivo.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("La imagen supera los 5 MB.")
+        from io import BytesIO
+
+        from PIL import Image, UnidentifiedImageError
+
+        try:
+            imagen = Image.open(archivo)
+            if imagen.format not in ('JPEG', 'PNG', 'WEBP'):
+                raise forms.ValidationError("Usa una imagen JPG, PNG o WebP.")
+            imagen.load()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            raise forms.ValidationError("No se pudo leer la imagen. Prueba con otro archivo JPG, PNG o WebP.")
+        imagen = imagen.convert('RGBA' if imagen.mode in ('RGBA', 'LA', 'P') else 'RGB')
+        imagen.thumbnail((900, 900))
+        salida = BytesIO()
+        imagen.save(salida, format='WEBP', quality=82)
+        self._imagen_nueva = salida.getvalue()
+        return archivo
+
+    def save(self, commit=True):
+        producto = super().save(commit=False)
+        if getattr(self, '_imagen_nueva', None):
+            producto.imagen_datos = self._imagen_nueva
+            producto.imagen_tipo = 'image/webp'
+            producto.tiene_imagen = True
+        elif self.cleaned_data.get('quitar_imagen'):
+            producto.imagen_datos = None
+            producto.imagen_tipo = ''
+            producto.tiene_imagen = False
+        if commit:
+            producto.save()
+        return producto
 
     def clean_stock_minimo_peluqueria(self):
         return self.cleaned_data.get('stock_minimo_peluqueria') or 0
@@ -363,3 +424,28 @@ class MovimientoHistorialForm(forms.Form):
         if fecha_desde and fecha_hasta and fecha_desde > fecha_hasta:
             self.add_error("fecha_hasta", "La fecha Hasta debe ser igual o posterior a Desde.")
         return cleaned_data
+
+class ParametrosAlertasForm(forms.Form):
+    """Días de los tres avisos de vencimiento. Deben ir de menor a mayor."""
+
+    dias_alerta_1 = forms.IntegerField(
+        min_value=1, max_value=730, label="Primer aviso (el más urgente)",
+        help_text="Lotes que vencen dentro de estos días.",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 730}),
+    )
+    dias_alerta_2 = forms.IntegerField(
+        min_value=1, max_value=730, label="Segundo aviso",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 730}),
+    )
+    dias_alerta_3 = forms.IntegerField(
+        min_value=1, max_value=730, label="Tercer aviso (aviso temprano)",
+        help_text="Pasado este plazo, el lote se considera vigente.",
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 730}),
+    )
+
+    def clean(self):
+        datos = super().clean()
+        a, b, c = (datos.get(k) for k in ('dias_alerta_1', 'dias_alerta_2', 'dias_alerta_3'))
+        if None not in (a, b, c) and not (a < b < c):
+            raise forms.ValidationError("Los plazos deben ir de menor a mayor: primer aviso < segundo < tercero.")
+        return datos

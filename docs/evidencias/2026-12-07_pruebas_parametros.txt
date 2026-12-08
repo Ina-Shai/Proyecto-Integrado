@@ -1,0 +1,4 @@
+Ran 181 tests in 60.759s
+
+OK
+Destroying test database for alias 'default'...

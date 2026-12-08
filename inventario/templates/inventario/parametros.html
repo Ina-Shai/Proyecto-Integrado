@@ -1,0 +1,37 @@
+{% extends 'inventario/base.html' %}
+
+{% block title %}Parámetros · Riza tus Rizos{% endblock %}
+
+{% block content %}
+    <p><a href="{% url 'gestion_roles' %}" class="volver-link">← Volver a gestión de usuarios</a></p>
+    <h1>Parámetros del sistema</h1>
+    <p class="muted">Define con cuántos días de anticipación el sistema avisa que un lote está por vencer.</p>
+
+    <div class="panel" style="max-width: 640px;">
+        <form method="POST">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for campo in form.visible_fields %}
+                <p>
+                    {{ campo.label_tag }}
+                    {{ campo }}
+                    {% if campo.help_text %}<small class="muted">{{ campo.help_text }}</small>{% endif %}
+                    {% for error in campo.errors %}<small class="campo-error">{{ error }}</small>{% endfor %}
+                </p>
+            {% endfor %}
+            <div class="aviso-campo">
+                Así se verán los estados en Alertas de Vencimiento:
+                <ul style="margin: 6px 0 0; padding-left: 18px;">
+                    <li>{{ etiquetas.un_mes }}</li>
+                    <li>{{ etiquetas.tres_meses }}</li>
+                    <li>{{ etiquetas.cinco_meses }}</li>
+                    <li>{{ etiquetas.vigente }}</li>
+                </ul>
+            </div>
+            <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+                <a href="{% url 'gestion_roles' %}" class="btn-secondary">Cancelar</a>
+                <button type="submit" class="btn-primary">Guardar parámetros</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

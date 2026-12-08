@@ -5,7 +5,7 @@
 {% block content %}
     <p><a href="{% url 'inicio' %}" class="volver-link">← Volver al inicio</a></p>
     <h1>Alertas de Vencimiento</h1>
-    <p class="muted">Lotes ya vencidos, sin fecha de vencimiento o que vencen en los próximos 5 meses (hasta el {{ limite_alerta|date:"d/m/Y" }}). Esta fecha se actualiza sola cada día.</p>
+    <p class="muted">Lotes ya vencidos, sin fecha de vencimiento o que vencen en los próximos {{ umbrales.2 }} días (hasta el {{ limite_alerta|date:"d/m/Y" }}). Esta fecha se actualiza sola cada día.</p>
 
     <!-- Tarjetas de Resumen -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px;">
@@ -42,10 +42,10 @@
                 <option value="todos" {% if estado_filtro == "todos" %}selected{% endif %}>Todos los lotes con stock</option>
                 <option value="vencido" {% if estado_filtro == "vencido" %}selected{% endif %}>Vencidos</option>
                 <option value="hoy" {% if estado_filtro == "hoy" %}selected{% endif %}>Vence hoy</option>
-                <option value="un_mes" {% if estado_filtro == "un_mes" %}selected{% endif %}>Por vencer · dentro de 30 días</option>
-                <option value="tres_meses" {% if estado_filtro == "tres_meses" %}selected{% endif %}>Por vencer · dentro de 3 meses</option>
-                <option value="cinco_meses" {% if estado_filtro == "cinco_meses" %}selected{% endif %}>Por vencer · entre 3 y 5 meses</option>
-                <option value="vigente" {% if estado_filtro == "vigente" %}selected{% endif %}>Vigente · después de 5 meses</option>
+                <option value="un_mes" {% if estado_filtro == "un_mes" %}selected{% endif %}>{{ etiquetas.un_mes }}</option>
+                <option value="tres_meses" {% if estado_filtro == "tres_meses" %}selected{% endif %}>{{ etiquetas.tres_meses }}</option>
+                <option value="cinco_meses" {% if estado_filtro == "cinco_meses" %}selected{% endif %}>{{ etiquetas.cinco_meses }}</option>
+                <option value="vigente" {% if estado_filtro == "vigente" %}selected{% endif %}>{{ etiquetas.vigente }}</option>
                 <option value="sin_fecha" {% if estado_filtro == "sin_fecha" %}selected{% endif %}>Sin fecha de vencimiento</option>
             </select>
             <button type="submit" class="btn-primary">Filtrar</button>
@@ -154,15 +154,15 @@
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #e67e22; display: inline-block;"></span>
-                    Por vencer · Dentro de 30 días o 3 meses
+                    {{ etiquetas.un_mes }} / {{ etiquetas.tres_meses }}
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #eab308; display: inline-block;"></span>
-                    Por vencer · Entre 3 y 5 meses
+                    {{ etiquetas.cinco_meses }}
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #198754; display: inline-block;"></span>
-                    Vigente · Después de 5 meses
+                    {{ etiquetas.vigente }}
                 </span>
                 <span style="display: inline-flex; align-items: center; gap: 6px;">
                     <span style="width: 10px; height: 10px; border-radius: 2px; background-color: #6c757d; display: inline-block;"></span>

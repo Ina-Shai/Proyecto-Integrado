@@ -10,3 +10,4 @@ tzdata==2026.5
 gunicorn
 whitenoise
 openpyxl
+Pillow

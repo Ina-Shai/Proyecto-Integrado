@@ -15,7 +15,9 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import ListView, CreateView, UpdateView, View
+from cuentas.decorators import administrador_required
 from .forms import (
+    ParametrosAlertasForm,
     CategoriaForm,
     LoteNuevoForm,
     LotesForm,
@@ -24,13 +26,13 @@ from .forms import (
     MovimientoHistorialForm,
     ProductoForm,
 )
-from .models import Categoria, Lote, Movimiento, Producto, SaldoLote, Ubicacion
+from .models import Categoria, Lote, Movimiento, Parametro, Producto, SaldoLote, Ubicacion
 from .servicios import (
     corregir_movimiento,
     registrar_entrada_con_lote,
     registrar_movimiento,
 )
-from .servicios_vencimientos import clasificar_vencimiento
+from .servicios_vencimientos import clasificar_vencimiento, etiquetas_vencimiento, obtener_umbrales
 
 # 0. Panel Principal / Inicio
 def inicio_view(request):
@@ -40,7 +42,8 @@ def inicio_view(request):
     )
 
     hoy = timezone.localdate()
-    limite_alerta = hoy + timedelta(days=30)
+    umbrales = obtener_umbrales()
+    limite_alerta = hoy + timedelta(days=umbrales[0])
 
     # Contamos alertas activas (lotes vencidos, vencen hoy o próximos hasta 30 días con existencias)
     cantidad_alertas = (
@@ -58,16 +61,16 @@ def inicio_view(request):
 
     vencimientos_a_la_vista = []
     for lote in lotes_candidatos:
-        info = clasificar_vencimiento(lote.fecha_vencimiento, hoy)
-        estado_str = info["estado"]
+        info = clasificar_vencimiento(lote.fecha_vencimiento, hoy, umbrales)
+        tipo_info = info["tipo"]
 
-        if estado_str == "Vencido":
+        if tipo_info == "vencido":
             etiqueta_badge = "Vencido"
             badge_tipo = "vencido"
-        elif estado_str == "Vence hoy":
+        elif tipo_info == "hoy":
             etiqueta_badge = "Vence hoy"
             badge_tipo = "hoy"
-        elif estado_str.startswith("Por vencer") and lote.existencias > 0:
+        elif tipo_info in ("un_mes", "tres_meses", "cinco_meses") and lote.existencias > 0:
             etiqueta_badge = "Por vencer"
             badge_tipo = "por_vencer"
         else:
@@ -454,7 +457,7 @@ def inventario_view(request):
     pagina_peluqueria = Paginator(productos_peluqueria, POR_PAGINA).get_page(request.GET.get("pp"))
 
     hoy = timezone.localdate()
-    limite_alerta = hoy + timedelta(days=30)
+    limite_alerta = hoy + timedelta(days=obtener_umbrales()[0])
 
     productos_registrados = Producto.objects.count()
     unidades_disponibles = SaldoLote.objects.aggregate(total=Sum("cantidad"))["total"] or 0
@@ -495,7 +498,7 @@ def inventario_view(request):
 @permission_required("inventario.view_lote", raise_exception=True)
 def lotes_view(request):
     hoy = timezone.localdate()
-    limite_alerta = hoy + timedelta(days=30)
+    limite_alerta = hoy + timedelta(days=obtener_umbrales()[0])
     query = request.GET.get("q", "").strip()
     estado_filtro = request.GET.get("estado", "").strip()
 
@@ -544,7 +547,9 @@ def lotes_view(request):
 @permission_required("inventario.view_lote", raise_exception=True)
 def alertas_view(request):
     hoy = timezone.localdate()
-    limite_alerta = hoy + timedelta(days=150)
+    umbrales = obtener_umbrales()
+    etiquetas = etiquetas_vencimiento(umbrales)
+    limite_alerta = hoy + timedelta(days=umbrales[2])
 
     query = request.GET.get("q", "").strip()
     estado_filtro = request.GET.get("estado", "").strip()
@@ -566,15 +571,6 @@ def alertas_view(request):
             | Q(producto__codigo__icontains=query)
         )
 
-    mapa_tipo = {
-        "Vencido": "vencido",
-        "Vence hoy": "hoy",
-        "Por vencer · dentro de 30 días": "un_mes",
-        "Por vencer · dentro de 3 meses": "tres_meses",
-        "Por vencer · entre 3 y 5 meses": "cinco_meses",
-        "Vigente · después de 5 meses": "vigente",
-        "Sin fecha de vencimiento": "sin_fecha",
-    }
     tipos_alerta = ("vencido", "hoy", "un_mes", "tres_meses", "cinco_meses", "sin_fecha")
     tipos_por_vencer = ("un_mes", "tres_meses", "cinco_meses")
 
@@ -582,9 +578,9 @@ def alertas_view(request):
     resumen = {"vencidos": 0, "vence_hoy": 0, "proximos": 0, "sin_fecha": 0}
 
     for lote in lotes_qs:
-        resultado = clasificar_vencimiento(lote.fecha_vencimiento, hoy)
+        resultado = clasificar_vencimiento(lote.fecha_vencimiento, hoy, umbrales)
         dias_restantes = resultado["dias_restantes"]
-        tipo = mapa_tipo.get(resultado["estado"], "vigente")
+        tipo = resultado["tipo"]
 
         lote.dias_restantes = dias_restantes
         lote.dias_vencido = abs(dias_restantes) if dias_restantes is not None else 0
@@ -618,6 +614,8 @@ def alertas_view(request):
             "lotes": lotes_alerta,
             "hoy": hoy,
             "limite_alerta": limite_alerta,
+            "etiquetas": etiquetas,
+            "umbrales": umbrales,
             "query": query,
             "estado_filtro": estado_filtro,
             "resumen": resumen,
@@ -913,3 +911,116 @@ def importar_planilla_view(request):
             if confirmar and resultado.ok:
                 messages.success(request, "Carga terminada.")
     return render(request, "inventario/importar_planilla.html", contexto)
+
+
+
+# --- Fichas de producto y reportes descargables ---
+@permission_required("inventario.view_producto", raise_exception=True)
+def producto_detalle_view(request, pk):
+    producto = get_object_or_404(
+        Producto.objects.con_stock().select_related("categoria", "marca", "unidad_medida"), pk=pk
+    )
+    lotes = (
+        Lote.objects.filter(producto=producto).con_existencias().prefetch_related("saldos__ubicacion")
+        .order_by("fecha_vencimiento", "identificador")
+    )
+    return render(request, "inventario/producto_detalle.html", {"producto": producto, "lotes": lotes})
+
+
+@permission_required("inventario.view_producto", raise_exception=True)
+def producto_imagen_view(request, pk):
+    from django.http import Http404, HttpResponse
+
+    producto = get_object_or_404(Producto.objects.only("imagen_datos", "imagen_tipo", "tiene_imagen"), pk=pk)
+    if not producto.tiene_imagen:
+        raise Http404
+    respuesta = HttpResponse(bytes(producto.imagen_datos), content_type=producto.imagen_tipo or "image/webp")
+    respuesta["Cache-Control"] = "private, max-age=3600"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
+
+
+def _formato(request):
+    return "csv" if request.GET.get("formato") == "csv" else "xlsx"
+
+
+@permission_required("inventario.view_producto", raise_exception=True)
+def exportar_productos_view(request):
+    from .exportaciones import ENCABEZADOS_PRODUCTOS, filas_productos, respuesta_tabular
+
+    productos = (
+        Producto.objects.con_stock().select_related("categoria", "marca", "unidad_medida").order_by("codigo")
+    )
+    return respuesta_tabular("catalogo_productos", ENCABEZADOS_PRODUCTOS, filas_productos(productos), _formato(request))
+
+
+@permission_required("inventario.view_producto", raise_exception=True)
+def exportar_inventario_view(request):
+    from .exportaciones import filtrar_productos_inventario, respuesta_tabular
+
+    productos = filtrar_productos_inventario(
+        Producto.objects.filter(esta_activo=True).con_stock().select_related("categoria", "marca").order_by("nombre"),
+        request.GET.get("q", "").strip(), request.GET.get("categoria", "").strip(),
+    )
+    encabezados = [
+        "SKU", "Producto", "Marca", "Categoría", "Stock total", "Stock tienda", "Stock peluquería",
+        "Estado general", "Estado tienda", "Estado peluquería",
+    ]
+    filas = (
+        [p.codigo, p.nombre, p.marca.nombre if p.marca else "", p.categoria.nombre, p.stock, p.stock_en_tienda,
+         p.stock_en_peluqueria, p.get_estado_display(), p.get_estado_tienda_display(), p.get_estado_peluqueria_display()]
+        for p in productos
+    )
+    return respuesta_tabular("inventario", encabezados, filas, _formato(request))
+
+
+@permission_required("inventario.view_lote", raise_exception=True)
+def exportar_lotes_view(request):
+    from .exportaciones import respuesta_tabular
+
+    lotes = (
+        Lote.objects.con_existencias().select_related("producto").prefetch_related("saldos__ubicacion")
+        .order_by("producto__nombre", "identificador")
+    )
+    encabezados = [
+        "N.º de lote", "Código del fabricante", "SKU", "Producto", "Vencimiento", "Estado", "Existencias totales",
+        "En tienda", "En peluquería", "Costo unitario",
+    ]
+
+    def filas():
+        for lote in lotes:
+            por_tipo = {Ubicacion.Tipo.VENTA: 0, Ubicacion.Tipo.USO_INTERNO: 0}
+            for saldo in lote.saldos.all():
+                por_tipo[saldo.ubicacion.tipo] = por_tipo.get(saldo.ubicacion.tipo, 0) + saldo.cantidad
+            yield [
+                lote.identificador, lote.codigo_fabricante, lote.producto.codigo, lote.producto.nombre,
+                lote.fecha_vencimiento.strftime("%d/%m/%Y") if lote.fecha_vencimiento else "Sin fecha",
+                lote.get_estado_display(), lote.existencias_total, por_tipo[Ubicacion.Tipo.VENTA],
+                por_tipo[Ubicacion.Tipo.USO_INTERNO], lote.costo_unitario,
+            ]
+
+    return respuesta_tabular("lotes", encabezados, filas(), _formato(request))
+
+
+@administrador_required
+def parametros_view(request):
+    """Ajuste de los plazos de aviso de vencimiento (solo administradores)."""
+    from .servicios_vencimientos import CLAVES_UMBRALES
+
+    if request.method == "POST":
+        form = ParametrosAlertasForm(request.POST)
+        if form.is_valid():
+            anteriores = dict(zip(CLAVES_UMBRALES, obtener_umbrales()))
+            nuevos = {k: form.cleaned_data[k] for k in CLAVES_UMBRALES}
+            with transaction.atomic():
+                for clave, valor in nuevos.items():
+                    Parametro.objects.update_or_create(clave=clave, defaults={"valor": valor, "nombre": clave})
+            if anteriores != nuevos:
+                from cuentas.auditoria import registrar_bitacora
+
+                registrar_bitacora(request, "actualizar_parametros", "Parámetros", "alertas", anterior=anteriores, nuevo=nuevos)
+            messages.success(request, "Parámetros guardados. Las alertas ya usan los nuevos plazos.")
+            return redirect("parametros")
+    else:
+        form = ParametrosAlertasForm(initial=dict(zip(CLAVES_UMBRALES, obtener_umbrales())))
+    return render(request, "inventario/parametros.html", {"form": form, "etiquetas": etiquetas_vencimiento(obtener_umbrales())})

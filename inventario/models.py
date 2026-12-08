@@ -271,11 +271,29 @@ class Producto(models.Model):
         default=0, verbose_name="Stock mínimo en peluquería",
         help_text="0 = sin aviso para la peluquería.",
     )
+    descripcion = models.TextField(blank=True, verbose_name="Descripción")
+    beneficios = models.TextField(blank=True, verbose_name="Beneficios")
+    modo_uso = models.TextField(blank=True, verbose_name="Modo de uso")
+    composicion = models.TextField(blank=True, verbose_name="Composición (ingredientes)")
+    ideal_para = models.TextField(blank=True, verbose_name="Ideal para")
+    caracteristicas = models.CharField(
+        max_length=300, blank=True, verbose_name="Características",
+        help_text="Por ejemplo: vegano, libre de parabenos, cruelty free.",
+    )
+    # La imagen se guarda reducida en la base de datos: funciona igual en cualquier hosting, sin servicio de archivos.
+    imagen_datos = models.BinaryField(null=True, blank=True, editable=False)
+    imagen_tipo = models.CharField(max_length=30, blank=True, editable=False)
+    tiene_imagen = models.BooleanField(default=False, editable=False)
     esta_activo = models.BooleanField(default=True, verbose_name="Está activo")
     fecha_creacion = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
     fecha_actualizacion = models.DateTimeField(auto_now=True, verbose_name="Última actualización")
 
-    objects = ProductoQuerySet.as_manager()
+    class _Gestor(models.Manager.from_queryset(ProductoQuerySet)):
+        def get_queryset(self):
+            # Las listas no necesitan los bytes de la imagen; se leen solo al servirla.
+            return super().get_queryset().defer("imagen_datos")
+
+    objects = _Gestor()
 
     class Meta:
         verbose_name = "Producto"
@@ -547,3 +565,20 @@ def resumen_alertas_stock():
     agotados = base.filter(cond_agotado).count()
     bajos = base.exclude(cond_agotado).filter(cond_bajo).count()
     return {"agotados": agotados, "bajos": bajos, "total": agotados + bajos}
+
+
+class Parametro(models.Model):
+    """Valores que la administradora puede ajustar sin tocar el código."""
+
+    clave = models.CharField(max_length=50, unique=True)
+    nombre = models.CharField(max_length=100)
+    descripcion = models.CharField(max_length=250, blank=True)
+    valor = models.PositiveIntegerField()
+
+    class Meta:
+        verbose_name = "Parámetro"
+        verbose_name_plural = "Parámetros"
+        ordering = ["clave"]
+
+    def __str__(self):
+        return f"{self.nombre}: {self.valor}"

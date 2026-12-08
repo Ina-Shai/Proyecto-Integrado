@@ -104,6 +104,14 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 - **Aviso general** en la parte superior de Inicio, Inventario y Productos: "Hay productos que requieren reposición: X con stock bajo y Y agotados", con enlace al inventario. Solo cuenta productos que ya tuvieron stock en esa ubicación.
 - **Pruebas:** 173 correctas.
 
+### A16. Ficha de producto y reportes descargables
+- **Campos nuevos en Producto** (tomados del documento "Productos comercializados"): descripción, beneficios, modo de uso, composición (ingredientes), ideal para, características e imagen. Todos opcionales (migración 0023).
+- **Imagen:** se valida (JPG, PNG o WebP, hasta 5 MB), se reduce a 900 px y se guarda en la propia base de datos; así funciona igual en cualquier hosting y no depende de un servicio de archivos. Las listas no cargan los bytes de la imagen.
+- **Ficha del producto** (botón "Ver ficha"): imagen, existencias por ubicación, descripción, beneficios, modo de uso, composición y lotes.
+- **Reportes** en Excel (.xlsx) o CSV: catálogo de productos, inventario (respeta los filtros de pantalla) y lotes. Protegidos contra inyección de fórmulas y con el permiso de ver correspondiente.
+- **Importación:** la planilla acepta además las columnas opcionales de la ficha.
+- **Pruebas:** 177 correctas. Requiere `pip install -r requirements.txt` (se agregó Pillow).
+
 ### Resultado de la ejecución al cierre del día
 - **inventario:** 63 pruebas, todas correctas (`docs/evidencias/2026-12-07_pruebas_inventario.txt`).
 - **cuentas:** 85 pruebas, 82 correctas y 3 con falla que ya existían antes de los cambios (dos de Bitácora y una de creación de rol). Están pendientes y no fueron modificadas hoy.
@@ -111,3 +119,10 @@ Cada entrada deja constancia de qué se hizo, por qué, qué requisito cubre, qu
 
 ### Qué sigue (martes 8 y miércoles 9)
 Parámetros configurables de alertas y menú de módulos activos, uso de la Bitácora desde el inventario, importación de la planilla inicial, exportación a XLSX, vista móvil, README con Docker, manuales, ensayo completo.
+
+## A17 — Parámetros de alertas de vencimiento (7/12/2026)
+- Nuevo modelo `Parametro` (migración 0024) con los plazos de aviso: 30, 90 y 150 días por defecto.
+- Nueva pantalla "Parámetros del sistema" (solo administradoras), accesible desde Gestión de usuarios. Valida que los plazos vayan de menor a mayor y registra el cambio en la Bitácora (acción "Actualizar parámetros").
+- Las alertas, el inicio, el inventario y los lotes usan los plazos configurados; los textos se generan según los días (por defecto quedan idénticos a los anteriores).
+- Pruebas: 181 en total, todas OK (evidencia: `docs/evidencias/2026-12-07_pruebas_parametros.txt`).
+- Menú de módulos: no requiere cambios por ahora; el menú lateral solo muestra los módulos construidos. Talleres se agregará cuando se defina con Sandra.

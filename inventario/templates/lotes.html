@@ -11,7 +11,10 @@
             <p class="muted">Control de lotes, existencias y fechas de vencimiento.</p>
     </div>
 
-     <a href="{% url 'lotes_create' %}" class="btn-primary">+ Registrar mercadería</a>
+     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="descargas"><a href="{% url 'exportar_lotes' %}" class="btn-secondary" title="Descargar en Excel">⬇ Excel</a><a href="{% url 'exportar_lotes' %}?formato=csv" class="btn-secondary" title="Descargar en CSV">⬇ CSV</a></span>
+        <a href="{% url 'lotes_create' %}" class="btn-primary">+ Registrar mercadería</a>
+     </div>
 
 </div>
     
