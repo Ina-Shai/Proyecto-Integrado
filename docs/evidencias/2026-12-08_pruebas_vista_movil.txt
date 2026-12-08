@@ -1,3 +1,0 @@
-Ran 201 tests in 69.893s
-
-OK

@@ -4,16 +4,7 @@ Aplicación web (Django + PostgreSQL) para controlar el inventario de **Riza tus
 
 ## Documentación
 
-| Documento | Para quién |
-|---|---|
-| [Manual de usuario](docs/MANUAL_DE_USUARIO.md) | Sandra y su equipo: uso diario |
-| [Manual técnico](docs/MANUAL_TECNICO.md) | Quien mantenga o extienda el sistema |
-| [Guía de despliegue](docs/GUIA_DESPLIEGUE.md) | Publicar en Render + Neon |
-| [Respaldos y restauración](docs/RESPALDOS_Y_RESTAURACION.md) | Cuidar los datos |
-| [Configuración de correo](docs/CONFIGURACION_CORREO.md) | Brevo (opcional, futuro) |
-| [Decisiones y alcance](docs/DECISIONES_Y_ALCANCE.md) | Qué incluye y qué no esta entrega |
-| [Bitácora de avances](docs/BITACORA_DE_AVANCES.md) y [evidencias](docs/evidencias/) | Trazabilidad y pruebas |
-| [Subir cambios a GitHub](docs/GUIA_SUBIR_CAMBIOS_A_GITHUB.md) | Uso de GitHub Desktop |
+La documentación (manuales, despliegue, respaldos, decisiones y bitácora) se entrega en una carpeta anexa, aparte del código.
 
 ## Puesta en marcha en tu computador
 
@@ -50,8 +41,8 @@ Usa una base temporal propia; no modifica tus datos.
 docker compose up --build
 ```
 
-Levanta el sistema en http://localhost:8000 con una base PostgreSQL local. Después ejecuta `docker compose exec web python manage.py crear_administrador --correo … --nombre … --apellidos …`. *La imagen no se construyó en el entorno de desarrollo de esta entrega; si falla, ver el Dockerfile y avisar.* Para producción, usa la [guía de despliegue](docs/GUIA_DESPLIEGUE.md).
+Levanta el sistema en http://localhost:8000 con una base PostgreSQL local. Después ejecuta `docker compose exec web python manage.py crear_administrador --correo … --nombre … --apellidos …`. *La imagen no se construyó en el entorno de desarrollo de esta entrega; si falla, ver el Dockerfile y avisar.* Para producción, ver la guía de despliegue de la documentación anexa.
 
 ## Estructura
 
-`config/` ajustes · `inventario/` catálogo, lotes, movimientos, reportes · `cuentas/` personas, roles y bitácora · `docs/` documentación y evidencias. Detalle en el [manual técnico](docs/MANUAL_TECNICO.md).
+`config/` ajustes · `inventario/` catálogo, lotes, movimientos, reportes · `cuentas/` personas, roles y bitácora. Detalle en el manual técnico de la documentación anexa.
