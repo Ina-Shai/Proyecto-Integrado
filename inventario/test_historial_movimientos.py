@@ -50,7 +50,7 @@ class HistorialMovimientosTests(TestCase):
             "tipo": "salida",
             "producto": str(self.producto.pk),
             "categoria": str(self.producto.categoria.pk),
-            "lote": str(self.lote.pk),
+            "lote": self.lote.identificador,
             "fecha_desde": timezone.localdate().isoformat(),
             "fecha_hasta": timezone.localdate().isoformat(),
         }

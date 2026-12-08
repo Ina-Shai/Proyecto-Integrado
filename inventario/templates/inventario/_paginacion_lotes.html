@@ -1,0 +1,7 @@
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="paginacion-lotes" style="display:flex; gap:12px; align-items:center; justify-content:center; margin-top:16px; flex-wrap:wrap;">
+    {% if page_obj.has_previous %}<a class="btn-secondary" href="?{% if filtros_query %}{{ filtros_query }}&{% endif %}page={{ page_obj.previous_page_number }}">Anterior</a>{% endif %}
+    <span class="muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} lotes</span>
+    {% if page_obj.has_next %}<a class="btn-secondary" href="?{% if filtros_query %}{{ filtros_query }}&{% endif %}page={{ page_obj.next_page_number }}">Siguiente</a>{% endif %}
+</div>
+{% endif %}

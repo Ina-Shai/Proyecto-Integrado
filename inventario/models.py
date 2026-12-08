@@ -3,7 +3,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Exists, F, OuterRef, Q, Sum
+from django.db.models import Count, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 import re
@@ -570,8 +570,12 @@ def resumen_alertas_stock():
     cond_bajo = Q(stock_venta__gt=0, stock_venta__lt=F("stock_minimo")) | Q(
         stock_uso_interno__gt=0, stock_uso_interno__lt=F("stock_minimo_peluqueria")
     )
-    agotados = base.filter(cond_agotado).count()
-    bajos = base.exclude(cond_agotado).filter(cond_bajo).count()
+    # Una sola consulta con los dos conteos (cada consulta a la base cuesta un viaje de red).
+    conteo = base.aggregate(
+        agotados=Count("pk", filter=cond_agotado),
+        bajos=Count("pk", filter=~cond_agotado & cond_bajo),
+    )
+    agotados, bajos = conteo["agotados"], conteo["bajos"]
     return {"agotados": agotados, "bajos": bajos, "total": agotados + bajos}
 
 

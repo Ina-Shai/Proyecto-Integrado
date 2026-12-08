@@ -429,12 +429,12 @@ class MovimientoHistorialForm(forms.Form):
         label="Categoría",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
-    lote = LoteChoiceField(
+    # Texto libre en lugar de una lista con todos los lotes: con miles de lotes la lista hacía lenta la pantalla.
+    lote = forms.CharField(
         required=False,
-        queryset=Lote.objects.select_related("producto").order_by("identificador"),
-        empty_label="Todos los lotes",
+        max_length=40,
         label="Lote",
-        widget=forms.Select(attrs={"class": "form-select"}),
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "N.º de lote o código del fabricante"}),
     )
     buscar = forms.CharField(
         required=False,

@@ -1,11 +1,13 @@
 import csv
 from datetime import timedelta
 from django.contrib import messages
+from urllib.parse import urlencode
+
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError, transaction
+from django.db import connection, IntegrityError, transaction
 from django.db.models import Case, CharField, F, Q, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.http import HttpResponseBadRequest, JsonResponse, StreamingHttpResponse
@@ -559,14 +561,20 @@ def inventario_view(request):
     hoy = timezone.localdate()
     limite_alerta = hoy + timedelta(days=obtener_umbrales()[0])
 
-    productos_registrados = Producto.objects.count()
-    unidades_disponibles = SaldoLote.objects.aggregate(total=Sum("cantidad"))["total"] or 0
+    # Tres totales en una sola consulta (cada consulta a la base cuesta un viaje de red).
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT (SELECT COUNT(*) FROM {Producto._meta.db_table}), "
+            f"(SELECT COALESCE(SUM(cantidad), 0) FROM {SaldoLote._meta.db_table}), "
+            f"(SELECT COUNT(*) FROM {Movimiento._meta.db_table})"
+        )
+        productos_registrados, unidades_disponibles, movimientos_registrados = cursor.fetchone()
+    unidades_disponibles = int(unidades_disponibles or 0)
     lotes_atencion = (
         Lote.objects.con_existencias()
         .filter(fecha_vencimiento__isnull=False, fecha_vencimiento__lte=limite_alerta, existencias_total__gt=0)
         .count()
     )
-    movimientos_registrados = Movimiento.objects.count()
 
     resumen_general = {
         "productos_registrados": productos_registrados,
@@ -596,6 +604,14 @@ def inventario_view(request):
         },
     )
 
+LOTES_POR_PAGINA = 25
+
+
+def _filtros_query(**filtros):
+    """Filtros activos como texto de URL, para conservarlos al cambiar de página."""
+    return urlencode({k: v for k, v in filtros.items() if v})
+
+
 # 5. Gestión de Lotes
 @permission_required("inventario.view_lote", raise_exception=True)
 def lotes_view(request):
@@ -617,26 +633,26 @@ def lotes_view(request):
             | Q(producto__nombre__icontains=query)
         )
 
-    def obtener_estado_lote(lote):
-        if lote.fecha_vencimiento and lote.fecha_vencimiento < hoy:
-            return "vencido"
-        
-        if not lote.fecha_vencimiento:
-            return "sin_vencimiento"
-        return "vigente"
-
-    estados_validos = {"vencido", "sin_vencimiento", "vigente"}
-    if estado_filtro in estados_validos:
-        lotes = [lote for lote in lotes_qs if obtener_estado_lote(lote) == estado_filtro]
+    # El filtro por estado se resuelve en la base y la lista se pagina: dibujar los lotes de una sola vez es lento
+    # (y mucho más con un servidor pequeño y la base lejos).
+    if estado_filtro == "vencido":
+        lotes_qs = lotes_qs.filter(fecha_vencimiento__lt=hoy)
+    elif estado_filtro == "sin_vencimiento":
+        lotes_qs = lotes_qs.filter(fecha_vencimiento__isnull=True)
+    elif estado_filtro == "vigente":
+        lotes_qs = lotes_qs.filter(fecha_vencimiento__gte=hoy)
     else:
         estado_filtro = ""
-        lotes = list(lotes_qs)
+
+    page_obj = Paginator(lotes_qs, LOTES_POR_PAGINA).get_page(request.GET.get("page"))
 
     return render(
         request,
         "lotes.html",
         {
-            "lotes": lotes,
+            "lotes": page_obj.object_list,
+            "page_obj": page_obj,
+            "filtros_query": _filtros_query(q=query, estado=estado_filtro),
             "hoy": hoy,
             "limite_alerta": limite_alerta,
             "query": query,
@@ -676,19 +692,13 @@ def alertas_view(request):
     tipos_alerta = ("vencido", "hoy", "un_mes", "tres_meses", "cinco_meses", "sin_fecha")
     tipos_por_vencer = ("un_mes", "tres_meses", "cinco_meses")
 
-    lotes_alerta = []
     resumen = {"vencidos": 0, "vence_hoy": 0, "proximos": 0, "sin_fecha": 0}
+    pks_alerta = []
 
-    for lote in lotes_qs:
-        resultado = clasificar_vencimiento(lote.fecha_vencimiento, hoy, umbrales)
-        dias_restantes = resultado["dias_restantes"]
-        tipo = resultado["tipo"]
-
-        lote.dias_restantes = dias_restantes
-        lote.dias_vencido = abs(dias_restantes) if dias_restantes is not None else 0
-        lote.alerta_tipo = tipo
-        lote.estado_etiqueta = resultado["estado"]
-
+    # Se clasifica solo con (id, fecha): una consulta liviana aunque haya miles de lotes. Los lotes completos
+    # (producto, ubicaciones) se cargan únicamente para la página que se muestra.
+    for pk, fecha in lotes_qs.values_list("pk", "fecha_vencimiento"):
+        tipo = clasificar_vencimiento(fecha, hoy, umbrales)["tipo"]
         if tipo == "vencido":
             resumen["vencidos"] += 1
         elif tipo == "hoy":
@@ -699,21 +709,36 @@ def alertas_view(request):
             resumen["sin_fecha"] += 1
 
         if estado_filtro == "todos":
-            lotes_alerta.append(lote)
+            incluir = True
         elif estado_filtro == "por_vencer":
-            if tipo in tipos_por_vencer:
-                lotes_alerta.append(lote)
+            incluir = tipo in tipos_por_vencer
         elif estado_filtro:
-            if estado_filtro == tipo:
-                lotes_alerta.append(lote)
-        elif tipo in tipos_alerta:
-            lotes_alerta.append(lote)
+            incluir = estado_filtro == tipo
+        else:
+            incluir = tipo in tipos_alerta
+        if incluir:
+            pks_alerta.append(pk)
+
+    page_obj = Paginator(pks_alerta, LOTES_POR_PAGINA).get_page(request.GET.get("page"))
+    por_pk = {lote.pk: lote for lote in lotes_qs.filter(pk__in=list(page_obj.object_list))}
+    lotes_alerta = []
+    for pk in page_obj.object_list:
+        lote = por_pk[pk]
+        resultado = clasificar_vencimiento(lote.fecha_vencimiento, hoy, umbrales)
+        dias_restantes = resultado["dias_restantes"]
+        lote.dias_restantes = dias_restantes
+        lote.dias_vencido = abs(dias_restantes) if dias_restantes is not None else 0
+        lote.alerta_tipo = resultado["tipo"]
+        lote.estado_etiqueta = resultado["estado"]
+        lotes_alerta.append(lote)
 
     return render(
         request,
         "alertas.html",
         {
             "lotes": lotes_alerta,
+            "page_obj": page_obj,
+            "filtros_query": _filtros_query(q=query, estado=estado_filtro),
             "hoy": hoy,
             "limite_alerta": limite_alerta,
             "etiquetas": etiquetas,
@@ -839,7 +864,10 @@ def _aplicar_filtros_movimiento(queryset, filtros):
     if filtros["producto"]:
         queryset = queryset.filter(producto_id=filtros["producto"].pk)
     if filtros["lote"]:
-        queryset = queryset.filter(lote_id=filtros["lote"].pk)
+        texto_lote = filtros["lote"].strip()
+        queryset = queryset.filter(
+            Q(lote__identificador__icontains=texto_lote) | Q(lote__codigo_fabricante__icontains=texto_lote)
+        )
     if filtros["categoria"]:
         queryset = queryset.filter(producto__categoria=filtros["categoria"])
 
