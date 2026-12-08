@@ -1816,3 +1816,14 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
     .reporte-acciones select, .reporte-acciones input[type="date"] { width: 100%; }
     .panel form select, .panel form input { max-width: 100%; }
 }
+
+/* Vista móvil: los botones de la columna Acciones se acomodan en varias líneas */
+@media (max-width: 700px) {
+    .tabla-tarjetas td > div, .tabla-tarjetas td .acciones { flex-wrap: wrap !important; justify-content: flex-end; min-width: 0; }
+    .tabla-tarjetas td a.btn-secondary, .tabla-tarjetas td .btn-secondary, .tabla-tarjetas td .btn-primary {
+        min-width: 0 !important; flex: 0 1 auto; white-space: normal !important; padding-left: 12px; padding-right: 12px;
+    }
+    .tabla-tarjetas td[data-label="Acciones"] { flex-direction: column; align-items: stretch; text-align: left !important; }
+    .tabla-tarjetas td[data-label="Acciones"]::before { flex: none; }
+    .tabla-tarjetas td[data-label="Acciones"] > div { justify-content: flex-start; }
+}
