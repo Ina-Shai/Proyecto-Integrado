@@ -371,8 +371,8 @@ class ContenidoYMayusculasTests(TestCase):
         self.client.force_login(crear_usuario())
         self.categoria = Categoria.objects.create(nombre="TRATAMIENTO")
         self.marca = Marca.objects.create(nombre="ETNIKER")
-        self.g = UnidadMedida.objects.create(nombre="Gramo", simbolo="g")
-        self.kg = UnidadMedida.objects.create(nombre="Kilogramo", simbolo="kg")
+        self.g = UnidadMedida.objects.get_or_create(nombre="Gramo", defaults={"simbolo": "g"})[0]
+        self.kg = UnidadMedida.objects.get_or_create(nombre="Kilogramo", defaults={"simbolo": "kg"})[0]
 
     def _post(self, **extra):
         datos = {"nombre": "Tratamiento Caribe", "marca": self.marca.pk, "categoria": self.categoria.pk,
@@ -475,7 +475,7 @@ class NormalizarCatalogoComandoTests(TestCase):
 
         from .models import Producto, UnidadMedida
 
-        g = UnidadMedida.objects.create(nombre="Gramo", simbolo="g")
+        g = UnidadMedida.objects.get_or_create(nombre="Gramo", defaults={"simbolo": "g"})[0]
         marca = Marca.objects.create(nombre="Etniker")
         p1 = crear_producto("Tratamiento Caribe 1KL", marca=marca, contenido_neto=1000, unidad_medida=g)
         p2 = crear_producto("TRATAMIENTO CARIBE", marca=marca, contenido_neto=1000, unidad_medida=g)

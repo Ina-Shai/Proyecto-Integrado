@@ -1,0 +1,3 @@
+# Los scripts de shell deben terminar las lineas con LF, tambien en Windows (si no, Docker falla).
+*.sh text eol=lf
+Dockerfile text eol=lf
