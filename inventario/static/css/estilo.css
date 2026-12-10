@@ -1859,3 +1859,12 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
     .bitacora-change-summary ul { padding-left: 18px; }
     .table-wrap, .panel { max-width: 100%; box-sizing: border-box; }
 }
+
+/* Vista móvil · Bitácora: el resumen de cambios ocupa todo el ancho de la tarjeta, bajo su título */
+@media (max-width: 700px) {
+    .tabla-tarjetas td[data-label="Cambios"] { flex-direction: column; align-items: stretch; text-align: left !important; }
+    .tabla-tarjetas td[data-label="Cambios"]::before { flex: none; }
+    .tabla-tarjetas td[data-label="Cambios"] .bitacora-change-details { width: 100%; }
+    .tabla-tarjetas td[data-label="Cambios"] .bitacora-change-summary { width: 100%; box-sizing: border-box; }
+    .tabla-tarjetas td[data-label="Cambios"] .bitacora-change-summary p { overflow-wrap: anywhere; }
+}
