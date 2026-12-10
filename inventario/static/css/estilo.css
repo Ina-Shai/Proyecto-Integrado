@@ -1845,3 +1845,17 @@ body[data-theme="dark"] .btn-suave:hover { background: #1b4036; border-color: #2
     width: 18px;
     height: 18px;
 }
+
+/* Vista móvil: nada puede ser más ancho que la pantalla (usuarios, bitácora, alertas) */
+@media (max-width: 700px) {
+    table.tabla-tarjetas, .gestion-user-table, .bitacora-table { min-width: 0 !important; width: 100% !important; }
+    .tabla-tarjetas td { min-width: 0; overflow-wrap: anywhere; }
+    .tabla-tarjetas td > * { min-width: 0; max-width: 100%; }
+    .tabla-tarjetas td .badge-alerta, .tabla-tarjetas td [class*="badge"] {
+        white-space: normal; max-width: 100%; text-align: center; overflow-wrap: anywhere;
+    }
+    .bitacora-change-details { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+    .bitacora-change-summary { min-width: 0; max-width: 100%; text-align: left; }
+    .bitacora-change-summary ul { padding-left: 18px; }
+    .table-wrap, .panel { max-width: 100%; box-sizing: border-box; }
+}
